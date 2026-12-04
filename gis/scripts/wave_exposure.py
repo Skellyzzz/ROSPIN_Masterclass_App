@@ -141,7 +141,8 @@ ds = ogr.Open(gpkg, 1)
 NEW = [("facing_deg", ogr.OFTReal), ("open_sector", ogr.OFTString), ("open_deg", ogr.OFTReal),
        ("waves_gt05_pct", ogr.OFTReal), ("waves_gt1_pct", ogr.OFTReal),
        ("summer_waves_gt05_pct", ogr.OFTReal), ("summer_calm_days_pct", ogr.OFTReal),
-       ("exposure_txt", ogr.OFTString), ("open_mask", ogr.OFTString)]
+       ("exposure_txt", ogr.OFTString), ("open_mask", ogr.OFTString),
+       ("exposure_code", ogr.OFTString), ("open_from_deg", ogr.OFTReal), ("open_to_deg", ogr.OFTReal)]
 spots_l = ds.GetLayer("spots")
 jumps_l = ds.GetLayer("jumps")
 for lyr in (spots_l, jumps_l):
@@ -194,6 +195,7 @@ for f in spots_l:
     MONTHLY[f.GetFID()] = monthly
     open_az = AZ[od]
     sector = f"{compass(open_az.min())}-{compass(open_az.max())}" if open_az.size and open_az.size < 72 else ("toate" if open_az.size else "inchis")
+    start = end = None
     if open_az.size and open_az.size < 72:
         # sector continuu peste nord
         gaps = np.diff(np.concatenate([open_az, [open_az[0] + 360]]))
@@ -201,21 +203,28 @@ for f in spots_l:
         start, end = open_az[(k + 1) % len(open_az)], open_az[k]
         sector = f"{compass(start)}-{compass(end)}"
     txt = ("adapostit" if s05 < 5 else "expunere moderata" if s05 < 20 else "expus la valuri")
+    # cod neutru fata de limba pentru aplicatie (frontend-ul il traduce)
+    exposure_code = "sheltered" if s05 < 5 else "moderate" if s05 < 20 else "exposed"
     txt += f"; vara {calm:.0f}% din zile calme"
     vals = {"facing_deg": round(facing, 0), "open_sector": sector, "open_deg": float(5 * od.sum()),
             "waves_gt05_pct": round(gt05, 1), "waves_gt1_pct": round(gt1, 1),
             "summer_waves_gt05_pct": round(s05, 1), "summer_calm_days_pct": round(calm, 0),
             "exposure_txt": txt,
             # 72 caractere 0/1, cate unul la 5 grade (0 = N), folosit de aplicatie pentru prognoza live
-            "open_mask": "".join("1" if o else "0" for o in od)}
+            "open_mask": "".join("1" if o else "0" for o in od),
+            "exposure_code": exposure_code,
+            # sectorul deschis spre mare in grade (0 = N, in sens orar), pentru ca open_sector foloseste
+            # abrevieri romanesti (V = vest); fara valoare cand e "toate" (open_deg 360) sau "inchis" (0)
+            "open_from_deg": float(start) if start is not None else None,
+            "open_to_deg": float(end) if end is not None else None}
     results[f.GetFID()] = vals
     for k_, v_ in vals.items():
-        f.SetField(k_, v_)
+        f.SetFieldNull(k_) if v_ is None else f.SetField(k_, v_)
     spots_l.SetFeature(f)
 
 for f in jumps_l:
     for k_, v_ in results.get(f.GetFID(), {}).items():
-        f.SetField(k_, v_)
+        f.SetFieldNull(k_) if v_ is None else f.SetField(k_, v_)
     jumps_l.SetFeature(f)
 ds = None
 json.dump(MONTHLY, open(f"{OUTW}/wave_monthly_spots.json", "w"))
