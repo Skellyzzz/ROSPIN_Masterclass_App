@@ -50,7 +50,26 @@ The app runs at <http://localhost:5173>. See [`frontend/README.md`](frontend/REA
 
 ### 3. Backend
 
-Coming soon.
+```bash
+cd backend
+py -3.13 -m venv .venv                 # Python 3.11+
+.venv/Scripts/python -m pip install -r requirements.txt
+cp .env.example .env
+.venv/Scripts/alembic upgrade head     # create or update the tables
+.venv/Scripts/python -m scripts.import_spots   # load the 133 spots from gis/outputs/webapp/spots.geojson
+.venv/Scripts/uvicorn app.main:app --reload
+```
+
+The API runs at <http://localhost:8000> (interactive docs at `/docs`). On macOS/Linux use `.venv/bin/` instead of `.venv/Scripts/`.
+
+**Changing the database:** edit or add a model in `backend/app/models/`, then generate a migration and read it before applying it:
+
+```bash
+.venv/Scripts/alembic revision --autogenerate -m "describe the change"
+.venv/Scripts/alembic upgrade head
+```
+
+The import script replaces all spots each time it runs. Spot texts are stored as codes (e.g. `seabed: "sand"`, issue `rocks_at_entry`) for the frontend to translate. The GIS pipeline writes them (`issue_codes`, `seabed_code`, … in `spots.geojson`); the import stops if it meets a code missing from the lists in `backend/scripts/import_spots.py`.
 
 ## Database (PostgreSQL + PostGIS)
 
