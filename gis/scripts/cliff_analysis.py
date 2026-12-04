@@ -534,6 +534,9 @@ for r, c in final:
     level = min(level, 5)
 
     # ---------------- siguranta
+    # adancimea minima pentru inaltimea acestui punct; calculata inainte de prima folosire
+    # (inainte se calcula mai jos, iar verificarea fundului stancos folosea valoarea punctului anterior)
+    need = min_depth(h)
     reasons_red, reasons_yel = [], []
     codes_red, codes_yel = [], []
     red = (reasons_red, codes_red, "danger")
@@ -559,7 +562,6 @@ for r, c in final:
     elif rocks_px > 0:
         flag(*yel, "possible_rocks_at_entry", f"posibile stanci in zona de intrare ({rocks_px} m2)",
              area_m2=int(rocks_px))
-    need = min_depth(h)
     if bottom_cls in (1, 2):
         # depth_est este deja conservator (p10 minus eroarea modelului calibrat cu ICESat-2)
         if depth_est is not None and depth_est < need:
