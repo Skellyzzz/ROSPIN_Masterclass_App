@@ -81,6 +81,14 @@ The API runs at <http://localhost:8000> (interactive docs at `/docs`). On macOS/
 
 The import script replaces all spots each time it runs. Spot texts are stored as codes (e.g. `seabed: "sand"`, issue `rocks_at_entry`) for the frontend to translate. The GIS pipeline writes them (`issue_codes`, `seabed_code`, … in `spots.geojson`); the import stops if it meets a code missing from the lists in `backend/scripts/import_spots.py`.
 
+**Deploying the API to AWS Lambda:** build the package, then upload `backend/build/lambda.zip` to the Lambda
+function (runtime Python 3.13, architecture arm64, handler `app.lambda_handler.handler`). The function reads
+`DATABASE_URL` and `CORS_ORIGINS` from its environment variables, set in the Lambda console, never in the zip.
+
+```bash
+.venv/Scripts/python scripts/build_lambda.py   # add --arch x86_64 for an x86_64 function
+```
+
 ## Database (PostgreSQL + PostGIS)
 
 The database runs in Docker using the `postgis/postgis:16-3.4` image.

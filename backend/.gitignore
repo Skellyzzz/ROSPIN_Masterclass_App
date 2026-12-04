@@ -2,3 +2,5 @@
 __pycache__/
 *.pyc
 .env
+# Lambda package made by scripts/build_lambda.py
+build/

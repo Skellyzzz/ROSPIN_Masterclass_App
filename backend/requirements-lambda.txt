@@ -1,0 +1,9 @@
+# Packages the API needs at runtime on AWS Lambda (no alembic, uvicorn or dev tools).
+# Versions come from requirements.txt: scripts/build_lambda.ps1 installs with `-c requirements.txt`.
+fastapi
+GeoAlchemy2
+mangum
+psycopg
+psycopg-binary
+pydantic-settings
+SQLAlchemy
