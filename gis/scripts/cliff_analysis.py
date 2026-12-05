@@ -327,6 +327,36 @@ def min_depth(h):
     return 3.0 if h < 5 else 4.0 if h < 10 else 5.0 if h < 20 else 6.0
 
 
+# Coduri neutre fata de limba, pentru aplicatie (frontend-ul le traduce in romana / engleza).
+# Textele in romana raman alaturi, pentru proiectul QGIS si prototipul din outputs/webapp.
+SEABED_CODES = {"nisip": "sand", "nisip + Posidonia": "sand_posidonia", "Posidonia": "posidonia",
+                "Cymodocea pe nisip": "cymodocea_sand", "stanca cu alge": "rock_algae",
+                "stanca cu alge + Posidonia": "rock_algae_posidonia", "alt tip": "other",
+                "necartografiat": "unmapped"}
+BOTTOM_CODES = {0: "unknown", 1: "bright_sand_shallow", 2: "visible", 3: "optically_deep", 4: "dark_visible"}
+EXIT_CODES = {"stanca joasa": "low_rock", "mal jos, aproape plat (plaja / platforma)": "flat_shore",
+              "nicio iesire gasita in zona LiDAR": "none"}
+
+
+def r0(v):
+    """Rotunjire ca in text ({v:.0f}), ca numar Python (json nu accepta tipuri numpy)."""
+    return int(round(float(v)))
+
+
+def r1(v):
+    """Rotunjire ca in text ({v:.1f})."""
+    return round(float(v), 1)
+
+
+def flag(texts, codes, severity, code, text, **values):
+    """Adauga un motiv de doua ori: textul in romana (campul issues) si codul cu valori (campul issue_codes).
+
+    severity: "danger" (punct Nesigur), "warning" (Atentie) sau "info" (explica dificultatea).
+    """
+    texts.append(text)
+    codes.append({"code": code, "severity": severity, "values": values})
+
+
 def px_to_xy(r, c):
     return GT[0] + (c + 0.5) * GT[1], GT[3] + (r + 0.5) * GT[5]
 
@@ -488,75 +518,98 @@ for r, c in final:
     # ---------------- dificultate
     base = next(lv for lim, lv, _ in HEIGHT_CLASSES if h < lim)
     level = base
-    notes = []
+    notes, codes_info = [], []
     if d > 2.5:
         level += 1
-        notes.append(f"trebuie sarit cu elan ~{d:.0f} m pe orizontala (pista {run_up:.0f} m)")
+        flag(notes, codes_info, "info", "needs_run_up",
+             f"trebuie sarit cu elan ~{d:.0f} m pe orizontala (pista {run_up:.0f} m)",
+             horizontal_m=r0(d), run_up_m=r0(run_up))
     if ledge_len >= 1.0:
         level += 1
     if ed is None or ed > 60:
         level += 1
         if ed is not None:
-            notes.append(f"iesirea din apa e la ~{ed:.0f} m de inot")
+            flag(notes, codes_info, "info", "exit_swim", f"iesirea din apa e la ~{ed:.0f} m de inot",
+                 distance_m=r0(ed))
     level = min(level, 5)
 
     # ---------------- siguranta
-    reasons_red, reasons_yel = [], []
-    if d > 5:
-        reasons_red.append(f"apa la {d:.1f} m pe orizontala (prag/stanci la baza)")
-    elif d > 3:
-        reasons_yel.append(f"apa la {d:.1f} m pe orizontala")
-    if d > 2.5 and run_up < 3:
-        reasons_red.append(f"nu exista loc de elan (pista {run_up:.0f} m) pentru a ajunge la apa")
-    if ledge_len >= 1.0:
-        reasons_yel.append(f"pervaz la ~{ledge_h:.1f} m, {ledge_len:.1f} m lat, de depasit")
-    if sb_rock is not None and sb_rock >= 0.3 and (depth_est is None or depth_est < need + 3):
-        reasons_yel.append(f"fund stancos in zona de intrare ({sb_rock * 100:.0f}%, harta bionomica GOIB)")
-    if crevasse:
-        reasons_yel.append("crapatura/hau imediat in spatele buzei (acces si desprindere dificile)")
-    if rocks_px >= 4:
-        reasons_red.append(f"stanci emerse in zona de intrare ({rocks_px} m2)")
-    elif rocks_px > 0:
-        reasons_yel.append(f"posibile stanci in zona de intrare ({rocks_px} m2)")
+    # adancimea minima pentru inaltimea acestui punct; calculata inainte de prima folosire
+    # (inainte se calcula mai jos, iar verificarea fundului stancos folosea valoarea punctului anterior)
     need = min_depth(h)
+    reasons_red, reasons_yel = [], []
+    codes_red, codes_yel = [], []
+    red = (reasons_red, codes_red, "danger")
+    yel = (reasons_yel, codes_yel, "warning")
+    if d > 5:
+        flag(*red, "water_far_base_hazard", f"apa la {d:.1f} m pe orizontala (prag/stanci la baza)",
+             horizontal_m=r1(d))
+    elif d > 3:
+        flag(*yel, "water_far", f"apa la {d:.1f} m pe orizontala", horizontal_m=r1(d))
+    if d > 2.5 and run_up < 3:
+        flag(*red, "no_run_up", f"nu exista loc de elan (pista {run_up:.0f} m) pentru a ajunge la apa",
+             run_up_m=r0(run_up))
+    if ledge_len >= 1.0:
+        flag(*yel, "ledge_to_clear", f"pervaz la ~{ledge_h:.1f} m, {ledge_len:.1f} m lat, de depasit",
+             height_m=r1(ledge_h), width_m=r1(ledge_len))
+    if sb_rock is not None and sb_rock >= 0.3 and (depth_est is None or depth_est < need + 3):
+        flag(*yel, "rocky_seabed", f"fund stancos in zona de intrare ({sb_rock * 100:.0f}%, harta bionomica GOIB)",
+             rock_pct=r0(sb_rock * 100))
+    if crevasse:
+        flag(*yel, "crevasse_behind", "crapatura/hau imediat in spatele buzei (acces si desprindere dificile)")
+    if rocks_px >= 4:
+        flag(*red, "rocks_at_entry", f"stanci emerse in zona de intrare ({rocks_px} m2)", area_m2=int(rocks_px))
+    elif rocks_px > 0:
+        flag(*yel, "possible_rocks_at_entry", f"posibile stanci in zona de intrare ({rocks_px} m2)",
+             area_m2=int(rocks_px))
     if bottom_cls in (1, 2):
         # depth_est este deja conservator (p10 minus eroarea modelului calibrat cu ICESat-2)
         if depth_est is not None and depth_est < need:
-            reasons_red.append(f"adancime (conservator) ~{depth_est:.0f} m < {need:.0f} m necesari")
+            flag(*red, "too_shallow", f"adancime (conservator) ~{depth_est:.0f} m < {need:.0f} m necesari",
+                 depth_m=r0(depth_est), required_m=r0(need))
         elif depth_est is not None and depth_est < need + 1:
-            reasons_yel.append(f"adancime (conservator) ~{depth_est:.0f} m, la limita ({need:.0f} m necesari)")
+            flag(*yel, "depth_borderline",
+                 f"adancime (conservator) ~{depth_est:.0f} m, la limita ({need:.0f} m necesari)",
+                 depth_m=r0(depth_est), required_m=r0(need))
         elif depth_est is None:
-            reasons_yel.append("fundul se vede din satelit (adancime de verificat)")
+            flag(*yel, "bottom_visible", "fundul se vede din satelit (adancime de verificat)")
         # altfel: fund vizibil dar estimat suficient de adanc -> fara penalizare
         # (in apa limpede din Mediterana fundul se vede pana la ~20 m)
     elif bottom_cls == 4:
-        reasons_yel.append("fund stancos/intunecat vizibil (adancime nemasurabila din satelit)")
+        flag(*yel, "dark_bottom", "fund stancos/intunecat vizibil (adancime nemasurabila din satelit)")
     elif bottom_cls == 0:
-        reasons_yel.append("fara observatie valida a apei (umbra/nori)")
+        flag(*yel, "no_water_observation", "fara observatie valida a apei (umbra/nori)")
     o_rock = o_stats.get("rock", (0, None))[0]
     o_dark = o_stats.get("darkobj", (0, None))[0]
     o_bvis = o_stats.get("bottomvis", (0, None))[1]
     o_foam = o_stats.get("foam", (0, None))[1]
     if o_rock_out >= 2:
-        reasons_red.append(f"stanci la suprafata in zona de intrare, ortofoto 25 cm ({o_rock_out:.0f} m2)")
+        flag(*red, "surface_rocks",
+             f"stanci la suprafata in zona de intrare, ortofoto 25 cm ({o_rock_out:.0f} m2)", area_m2=r0(o_rock_out))
     elif o_rock_out >= 0.5:
-        reasons_yel.append(f"posibile stanci la suprafata in zona de intrare, ortofoto ({o_rock_out:.1f} m2)")
+        flag(*yel, "possible_surface_rocks",
+             f"posibile stanci la suprafata in zona de intrare, ortofoto ({o_rock_out:.1f} m2)",
+             area_m2=r1(o_rock_out))
     if o_rock_base >= 1:
-        reasons_yel.append(f"prag de stanca la baza peretelui in ortofoto ({o_rock_base:.0f} m2) - trebuie depasit")
+        flag(*yel, "rock_shelf_at_base",
+             f"prag de stanca la baza peretelui in ortofoto ({o_rock_base:.0f} m2) - trebuie depasit",
+             area_m2=r0(o_rock_base))
     if o_dark >= 1 and (o_bvis or 0) >= 0.3:
-        reasons_yel.append(f"posibile roci submerse pe fund luminos (ortofoto, {o_dark:.0f} m2)")
+        flag(*yel, "possible_submerged_rocks", f"posibile roci submerse pe fund luminos (ortofoto, {o_dark:.0f} m2)",
+             area_m2=r0(o_dark))
     if o_foam is not None and o_foam >= 0.15:
-        reasons_yel.append(f"valuri sparte la baza in ortofoto ({o_foam * 100:.0f}% spuma)")
+        flag(*yel, "breaking_waves", f"valuri sparte la baza in ortofoto ({o_foam * 100:.0f}% spuma)",
+             foam_pct=r0(o_foam * 100))
     if ww is not None and ww >= 0.34:
-        reasons_yel.append(f"spuma/valuri in {ww * 100:.0f}% din imagini")
+        flag(*yel, "frequent_foam", f"spuma/valuri in {ww * 100:.0f}% din imagini", images_pct=r0(ww * 100))
     if fa is not None and fa > 0:
-        reasons_yel.append("alge/obiecte plutitoare observate")
+        flag(*yel, "floating_algae", "alge/obiecte plutitoare observate")
     if turb is not None and turb > 5:
-        reasons_yel.append(f"apa tulbure ({turb:.1f} FNU)")
+        flag(*yel, "turbid_water", f"apa tulbure ({turb:.1f} FNU)", turbidity_fnu=r1(turb))
     if ed is not None and ed > 150:
-        reasons_yel.append(f"inot lung pana la iesire (~{ed:.0f} m)")
+        flag(*yel, "long_swim_to_exit", f"inot lung pana la iesire (~{ed:.0f} m)", distance_m=r0(ed))
     elif ed is None:
-        reasons_yel.append("nicio iesire din apa gasita in zona analizata")
+        flag(*yel, "no_exit_found", "nicio iesire din apa gasita in zona analizata")
     if reasons_red:
         safety, safety_txt = 3, "Nesigur"
     elif reasons_yel:
@@ -609,6 +662,11 @@ for r, c in final:
         "whitewater_freq": ww,
         "float_algae_freq": fa,
         "issues": "; ".join(reasons_red + reasons_yel + notes) or "-",
+        # aceleasi informatii, sub forma de coduri pentru aplicatie (vezi SEABED_CODES si flag() mai sus)
+        "seabed_code": SEABED_CODES[sb_txt],
+        "bottom_code": BOTTOM_CODES[bottom_cls],
+        "exit_code": EXIT_CODES[exit_type],
+        "issue_codes": json.dumps(codes_red + codes_yel + codes_info, ensure_ascii=False),
     })
 
 # ------------------------------------------------------------------ scriere GeoPackage

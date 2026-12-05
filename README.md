@@ -31,9 +31,19 @@ ROSPIN_Masterclass_App/
 
 ## Quick Start
 
+Settings live in `.env` files that are never committed. Each folder that needs one has a committed
+`.env.example` listing the keys: copy it to `.env` and fill in your values.
+
+| File | Used by | Holds |
+|---|---|---|
+| `.env` | `docker-compose.yml` | database user, password, name, port |
+| `backend/.env` | the API | database connection string, allowed frontend addresses |
+| `frontend/.env` | the web app | the API's address (public: never put secrets here) |
+
 ### 1. Database
 
 ```bash
+cp .env.example .env        # then set your own POSTGRES_PASSWORD
 docker compose up -d
 ```
 
@@ -50,7 +60,34 @@ The app runs at <http://localhost:5173>. See [`frontend/README.md`](frontend/REA
 
 ### 3. Backend
 
-Coming soon.
+```bash
+cd backend
+py -3.13 -m venv .venv                 # Python 3.11+
+.venv/Scripts/python -m pip install -r requirements.txt
+cp .env.example .env
+.venv/Scripts/alembic upgrade head     # create or update the tables
+.venv/Scripts/python -m scripts.import_spots   # load the 133 spots from gis/outputs/webapp/spots.geojson
+.venv/Scripts/uvicorn app.main:app --reload
+```
+
+The API runs at <http://localhost:8000> (interactive docs at `/docs`). On macOS/Linux use `.venv/bin/` instead of `.venv/Scripts/`.
+
+**Changing the database:** edit or add a model in `backend/app/models/`, then generate a migration and read it before applying it:
+
+```bash
+.venv/Scripts/alembic revision --autogenerate -m "describe the change"
+.venv/Scripts/alembic upgrade head
+```
+
+The import script replaces all spots each time it runs. Spot texts are stored as codes (e.g. `seabed: "sand"`, issue `rocks_at_entry`) for the frontend to translate. The GIS pipeline writes them (`issue_codes`, `seabed_code`, … in `spots.geojson`); the import stops if it meets a code missing from the lists in `backend/scripts/import_spots.py`.
+
+**Deploying the API to AWS Lambda:** build the package, then upload `backend/build/lambda.zip` to the Lambda
+function (runtime Python 3.13, architecture arm64, handler `app.lambda_handler.handler`). The function reads
+`DATABASE_URL` and `CORS_ORIGINS` from its environment variables, set in the Lambda console, never in the zip.
+
+```bash
+.venv/Scripts/python scripts/build_lambda.py   # add --arch x86_64 for an x86_64 function
+```
 
 ## Database (PostgreSQL + PostGIS)
 
@@ -58,23 +95,20 @@ The database runs in Docker using the `postgis/postgis:16-3.4` image.
 
 ### Connection details
 
-| Setting | Value |
-|---|---|
-| Host | `localhost` |
-| Port | `5433` |
-| Database | `divespot` |
-| User | `divespot` |
-| Password | `divespot_dev` |
-
-Connection string:
+The user, password, database name and port come from the root `.env` (see `.env.example`). The backend
+connects with the matching `DATABASE_URL` in `backend/.env`:
 
 ```
-postgresql://divespot:divespot_dev@localhost:5433/divespot
+postgresql+psycopg://<POSTGRES_USER>:<POSTGRES_PASSWORD>@localhost:<DB_PORT>/<POSTGRES_DB>
 ```
 
-Port `5433` is used on the host to avoid conflicts with a local PostgreSQL instance on `5432`. These credentials are for local development only.
+The example port, `5433`, avoids conflicts with a local PostgreSQL instance on `5432`. The database keeps
+the password it was first created with: changing `POSTGRES_PASSWORD` later has no effect until you
+recreate the volume (`docker compose down -v`, which deletes the data).
 
 ### Verify PostGIS
+
+Replace `divespot` with your `POSTGRES_USER` / `POSTGRES_DB` if you changed them.
 
 ```bash
 docker exec -it divespot-db psql -U divespot -d divespot -c "SELECT PostGIS_Version();"
@@ -100,7 +134,8 @@ Expected result: `POINT(28 44.2)`.
 
 ### Troubleshooting
 
-- **`port is already allocated`:** another service is using the port. Change the left side of the port mapping in `docker-compose.yml` (for example `"5434:5432"`) and update the connection string accordingly.
+- **`port is already allocated`:** another service is using the port. Set another `DB_PORT` in `.env` (for example `5434`) and use the same port in `backend/.env`'s `DATABASE_URL`.
+- **`required variable ... is missing a value`:** the root `.env` is missing or incomplete; copy `.env.example` to `.env`.
 - **Docker command not found or engine not running:** start Docker Desktop and wait until it reports the engine is running.
 
 ## GIS data pipeline (`gis/`)

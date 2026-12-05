@@ -53,7 +53,9 @@ KEEP = ["height_m", "clearance_m", "face_angle_deg", "difficulty", "difficulty_t
         "rocks_landing_m2", "exit_type", "ortho_rock_out_m2", "ortho_rock_base_m2", "ortho_foam_pct", "run_up_m",
         "ledge_h_m", "crevasse_behind", "exit_dist_m", "turbidity_FNU", "chl_mg_m3",
         "facing_deg", "open_sector", "open_mask", "summer_calm_days_pct", "exposure_txt",
-        "walk_from_parking_m", "off_trail_m", "access_txt"]
+        "walk_from_parking_m", "off_trail_m", "access_txt",
+        # coduri neutre fata de limba pentru aplicatie (cliff_analysis.py, wave_exposure.py)
+        "seabed_code", "bottom_code", "exit_code", "exposure_code", "open_deg", "open_from_deg", "open_to_deg"]
 
 ds = ogr.Open(f"{ROOT}/outputs/spots/cliff_spots.gpkg")
 jumps = {f.GetFID(): f.GetGeometryRef().Clone() for f in ds.GetLayer("jumps")}
@@ -72,6 +74,9 @@ for f in ds.GetLayer("spots"):
     llon, llat, _ = TR.TransformPoint(*jg.GetPoint_2D(1))
     props = {k: f.GetField(k) for k in KEEP if f.GetFieldIndex(k) >= 0}
     props["id"] = f.GetFID()
+    # in GeoPackage e text JSON; in aplicatie ajunge ca lista: [{"code", "severity", "values"}, ...]
+    if f.GetFieldIndex("issue_codes") >= 0:
+        props["issue_codes"] = json.loads(f.GetField("issue_codes") or "[]")
     props["landing"] = [round(llon, 6), round(llat, 6)]
     if f.GetFID() in swim:
         props["swim"] = swim[f.GetFID()]

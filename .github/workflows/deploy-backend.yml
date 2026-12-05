@@ -1,0 +1,58 @@
+# Builds the API and uploads it to AWS Lambda on every push to the deploy branch that changes backend/.
+#
+# No AWS keys are stored: GitHub proves who it is with a short-lived OIDC token, and AWS lets this repo
+# and branch take on a role that can only update the one Lambda function.
+#
+# Settings live in the repository's Actions variables (Settings -> Secrets and variables -> Actions -> Variables):
+#   AWS_DEPLOY_ROLE_ARN    the IAM role GitHub takes on
+#   AWS_REGION             e.g. eu-north-1
+#   LAMBDA_FUNCTION_NAME   e.g. divespot-api
+# Database changes (alembic upgrade head) and spot imports are not part of this: they are run by hand.
+name: Deploy backend to Lambda
+
+on:
+  push:
+    branches: [connect-frontend-backend]
+    paths:
+      - "backend/**"
+      - ".github/workflows/deploy-backend.yml"
+  workflow_dispatch:   # "Run workflow" button in the Actions tab
+
+permissions:
+  id-token: write   # lets the job ask GitHub for the OIDC token
+  contents: read
+
+concurrency:
+  group: deploy-backend
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Build lambda.zip
+        working-directory: backend
+        run: python scripts/build_lambda.py
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Upload to Lambda
+        run: |
+          aws lambda update-function-code --function-name "${{ vars.LAMBDA_FUNCTION_NAME }}" \
+            --zip-file fileb://backend/build/lambda.zip --query 'LastModified' --output text
+          aws lambda wait function-updated-v2 --function-name "${{ vars.LAMBDA_FUNCTION_NAME }}"
+
+      - name: Check the live API
+        run: |
+          url=$(aws lambda get-function-url-config --function-name "${{ vars.LAMBDA_FUNCTION_NAME }}" \
+            --query FunctionUrl --output text)
+          curl --fail --silent --show-error --retry 3 --retry-delay 5 "${url%/}/api/health/db"
