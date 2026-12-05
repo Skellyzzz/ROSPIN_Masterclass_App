@@ -12,7 +12,7 @@ name: Deploy backend to Lambda
 
 on:
   push:
-    branches: [connect-frontend-backend]
+    branches: [main]
     paths:
       - "backend/**"
       - ".github/workflows/deploy-backend.yml"
