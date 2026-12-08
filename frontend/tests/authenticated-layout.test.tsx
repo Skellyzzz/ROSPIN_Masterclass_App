@@ -79,10 +79,10 @@ describe('authenticated layout', () => {
     expect(link).toHaveAttribute('aria-current', 'page')
   })
 
-  it.each([['/favourites', 'Favourites'], ['/preferences', 'Preferences']])('shows the %s placeholder and highlights its link', async (route, title) => {
+  it.each([['/favourites', 'Favourites'], ['/preferences', 'Preferences']])('shows %s and highlights its link', async (route, title) => {
     renderApp(route)
-    expect(await screen.findByRole('heading', { name: title })).toBeVisible()
-    expect(screen.getByText('Coming soon.')).toBeVisible()
+    expect(await screen.findByRole('heading', { name: route === '/favourites' ? 'My Favorites' : title })).toBeVisible()
+    if (route === '/preferences') expect(screen.getByText(/cannot be loaded or saved yet/)).toBeVisible()
     const nav = screen.getByRole('navigation', { name: 'Main' })
     expect(within(nav).getByRole('link', { name: title })).toHaveAttribute('aria-current', 'page')
   })
