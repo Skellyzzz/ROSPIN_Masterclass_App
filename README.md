@@ -99,9 +99,12 @@ Open <http://localhost:5173>. The API documentation is at <http://localhost:8000
 | `GET /api/spots`, `GET /api/spots/{spot_id}` | Public | GeoJSON spots and details. Each spot has an `area` (e.g. `east_coast`). The list supports `area`, `bbox`, `safety`, `difficulty_max`, `height_min` and `height_max`. |
 | `POST /api/auth/register`, `POST /api/auth/login` | Public | Register or log in and receive a bearer token. |
 | `GET /api/auth/me`, `PATCH /api/auth/me` | Bearer token | Read the account or update its name. |
-| `POST /api/auth/change-password` | Bearer token | Change the account password. |
+| `DELETE /api/auth/me` | Bearer token | Delete the account with its favourites and preferences; body `{"password": ...}` confirms it. |
+| `POST /api/auth/change-password` | Bearer token | Change the account password. Signs out every other session and returns a new token for this one. |
 | `GET /api/favorites`, `PUT /api/favorites/{spot_id}`, `DELETE /api/favorites/{spot_id}` | Bearer token | The account's saved spots (newest first, same shape as `/api/spots`), save a spot, unsave it. |
 | `GET /api/preferences`, `PUT /api/preferences` | Bearer token | The account's `level` (`beginner`, `intermediate`, `advanced`), `max_height_m` and `max_walk_m` (from parking); `null` means no limit. `PUT` replaces all three. |
+
+Login tokens last 8 hours (`JWT_ACCESS_TOKEN_MINUTES`). After 5 wrong passwords for one email, or 20 from one address, within 15 minutes, login answers `429 Too Many Requests` until the oldest failure is 15 minutes old.
 
 JWTs expire after 30 minutes by default. The browser stores the token for the session; changing the secret invalidates issued tokens. Password changes do not revoke existing tokens.
 
