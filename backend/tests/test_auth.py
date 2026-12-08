@@ -1,0 +1,81 @@
+import os
+from datetime import datetime, timedelta, timezone
+
+os.environ["DATABASE_URL"] = "sqlite://"
+os.environ["CORS_ORIGINS"] = '["http://localhost:5173"]'
+os.environ["JWT_SECRET"] = "test-secret-not-for-production-1234567890"
+
+import jwt
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, select
+from sqlalchemy.orm import Session
+from sqlalchemy.pool import StaticPool
+
+from app.core.config import settings
+from app.core.security import password_hash
+from app.db.session import get_db
+from app.main import app
+from app.models.user import User
+
+
+@pytest.fixture
+def client():
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    User.__table__.create(engine)
+
+    def override_db():
+        with Session(engine) as session:
+            yield session
+
+    app.dependency_overrides[get_db] = override_db
+    with TestClient(app) as test_client:
+        yield test_client, engine
+    app.dependency_overrides.clear()
+    engine.dispose()
+
+
+def test_registration_duplicate_and_login(client):
+    http, engine = client
+    data = {"first_name": " Ana ", "last_name": "Pop", "email": "ANA@example.com", "password": "password123"}
+    response = http.post("/api/auth/register", json=data)
+    assert response.status_code == 201
+    body = response.json()
+    assert set(body) == {"user", "token", "token_type"}
+    assert body["user"]["email"] == "ana@example.com"
+    assert body["user"]["first_name"] == "Ana"
+    assert body["token_type"] == "bearer"
+    assert "password_hash" not in body["user"]
+    with Session(engine) as session:
+        user = session.scalar(select(User))
+        assert user.password_hash != data["password"]
+        assert password_hash.verify(data["password"], user.password_hash)
+    assert http.post("/api/auth/register", json=data).status_code == 409
+    response = http.post("/api/auth/login", json={"email": "ana@example.com", "password": data["password"]})
+    assert response.status_code == 200
+    assert set(response.json()) == {"user", "token", "token_type"}
+    for email, password in [("ana@example.com", "wrong"), ("other@example.com", "password123")]:
+        assert http.post("/api/auth/login", json={"email": email, "password": password}).status_code == 401
+
+
+def test_bearer_tokens(client):
+    http, _ = client
+    data = {"first_name": "Ana", "last_name": "Pop", "email": "ana@example.com", "password": "password123"}
+    body = http.post("/api/auth/register", json=data).json()
+    response = http.get("/api/auth/me", headers={"Authorization": f"Bearer {body['token']}"})
+    assert response.status_code == 200
+    assert response.json() == body["user"]
+    now = datetime.now(timezone.utc)
+    secret = settings.jwt_secret.get_secret_value()
+    expired = jwt.encode({"sub": str(body["user"]["id"]), "iat": now - timedelta(hours=2), "exp": now - timedelta(hours=1)}, secret, algorithm="HS256")
+    unknown = jwt.encode({"sub": "99999", "iat": now, "exp": now + timedelta(minutes=5)}, secret, algorithm="HS256")
+    wrong_signature = jwt.encode({"sub": "1", "iat": now, "exp": now + timedelta(minutes=5)}, "wrong-secret-which-is-long-enough", algorithm="HS256")
+    for headers in [{}, {"Authorization": "Basic abc"}, *({"Authorization": f"Bearer {token}"} for token in ["invalid", expired, unknown, wrong_signature])]:
+        response = http.get("/api/auth/me", headers=headers)
+        assert response.status_code == 401
+        assert response.headers["www-authenticate"] == "Bearer"
+
+
+def test_user_model_registered_for_migrations():
+    import app.models
+    assert "User" in app.models.__all__

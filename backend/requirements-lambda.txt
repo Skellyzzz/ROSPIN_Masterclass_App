@@ -6,4 +6,7 @@ mangum
 psycopg
 psycopg-binary
 pydantic-settings
+PyJWT
+pwdlib[argon2]
+email-validator
 SQLAlchemy

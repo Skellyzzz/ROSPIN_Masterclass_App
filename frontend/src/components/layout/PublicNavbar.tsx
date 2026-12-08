@@ -4,8 +4,8 @@ import { Menu, X } from 'lucide-react'
 import Logo from '@/components/ui/Logo'
 
 const links = [
-    { href: '#features', label: 'Features' },
-    { href: '#about', label: 'About' },
+    { href: '/#features', label: 'Features' },
+    { href: '/#about', label: 'About' },
 ]
 
 export default function PublicNavbar() {

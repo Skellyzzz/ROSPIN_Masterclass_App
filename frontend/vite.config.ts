@@ -1,8 +1,9 @@
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-import { copyFileSync, mkdirSync } from 'node:fs'
+import { copyFileSync, cpSync, mkdirSync } from 'node:fs'
 import path from 'path'
+import sirv from 'sirv'
 import { PAGES } from './src/pages.ts'
 
 // The host serves files only (no rewrite to index.html), so a direct visit or a refresh on /login would get
@@ -29,8 +30,25 @@ function pageCopies(): Plugin {
   }
 }
 
+function gisPrototype(): Plugin {
+  const source = path.resolve(import.meta.dirname, '../gis/outputs/webapp')
+  let outDir = ''
+  return {
+    name: 'gis-prototype',
+    configResolved(config) {
+      outDir = path.resolve(config.root, config.build.outDir)
+    },
+    configureServer(server) {
+      server.middlewares.use('/gis-prototype', sirv(source, { dev: true }))
+    },
+    closeBundle() {
+      cpSync(source, path.join(outDir, 'gis-prototype'), { recursive: true })
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), pageCopies()],
+  plugins: [react(), tailwindcss(), pageCopies(), gisPrototype()],
   resolve: {
     alias: { '@': path.resolve(import.meta.dirname, './src') },
   },

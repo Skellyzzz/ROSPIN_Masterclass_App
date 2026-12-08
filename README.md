@@ -37,7 +37,7 @@ Settings live in `.env` files that are never committed. Each folder that needs o
 | File | Used by | Holds |
 |---|---|---|
 | `.env` | `docker-compose.yml` | database user, password, name, port |
-| `backend/.env` | the API | database connection string, allowed frontend addresses |
+| `backend/.env` | the API | database connection string, allowed frontend addresses, JWT secret |
 | `frontend/.env` | the web app | the API's address (public: never put secrets here) |
 
 ### 1. Database
@@ -65,12 +65,16 @@ cd backend
 py -3.13 -m venv .venv                 # Python 3.11+
 .venv/Scripts/python -m pip install -r requirements.txt
 cp .env.example .env
+# Set JWT_SECRET in .env to a unique random value generated with:
+# .venv/Scripts/python -c "import secrets; print(secrets.token_urlsafe(32))"
 .venv/Scripts/alembic upgrade head     # create or update the tables
 .venv/Scripts/python -m scripts.import_spots   # load the 133 spots from gis/outputs/webapp/spots.geojson
 .venv/Scripts/uvicorn app.main:app --reload
 ```
 
 The API runs at <http://localhost:8000> (interactive docs at `/docs`). On macOS/Linux use `.venv/bin/` instead of `.venv/Scripts/`.
+
+Authentication endpoints are `POST /api/auth/register`, `POST /api/auth/login` and the protected `GET /api/auth/me` (Bearer token). Tokens expire after 30 minutes by default. Keep `JWT_SECRET` private and stable; changing it invalidates issued tokens. Install test dependencies with `pip install -r requirements-test.txt` and run `python -m pytest tests/test_auth.py` from `backend`.
 
 **Changing the database:** edit or add a model in `backend/app/models/`, then generate a migration and read it before applying it:
 
@@ -83,7 +87,7 @@ The import script replaces all spots each time it runs. Spot texts are stored as
 
 **Deploying the API to AWS Lambda:** build the package, then upload `backend/build/lambda.zip` to the Lambda
 function (runtime Python 3.13, architecture arm64, handler `app.lambda_handler.handler`). The function reads
-`DATABASE_URL` and `CORS_ORIGINS` from its environment variables, set in the Lambda console, never in the zip.
+`DATABASE_URL`, `CORS_ORIGINS` and `JWT_SECRET` from its environment variables, set in the Lambda console, never in the zip.
 
 ```bash
 .venv/Scripts/python scripts/build_lambda.py   # add --arch x86_64 for an x86_64 function

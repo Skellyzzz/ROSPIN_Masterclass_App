@@ -6,4 +6,10 @@ export const PAGES = {
     home: '/',
     login: '/login',
     signup: '/signup',
+    dashboard: '/dashboard',
+    map: '/map',
+    spots: '/spots',
+    waterQuality: '/water-quality',
+    oilSpill: '/oil-spill',
+    profile: '/profile',
 } as const
