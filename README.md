@@ -101,12 +101,13 @@ Open <http://localhost:5173>. The API documentation is at <http://localhost:8000
 | `GET /api/auth/me`, `PATCH /api/auth/me` | Bearer token | Read the account or update its name. |
 | `POST /api/auth/change-password` | Bearer token | Change the account password. |
 | `GET /api/favorites`, `PUT /api/favorites/{spot_id}`, `DELETE /api/favorites/{spot_id}` | Bearer token | The account's saved spots (newest first, same shape as `/api/spots`), save a spot, unsave it. |
+| `GET /api/preferences`, `PUT /api/preferences` | Bearer token | The account's `level` (`beginner`, `intermediate`, `advanced`), `max_height_m` and `max_walk_m` (from parking); `null` means no limit. `PUT` replaces all three. |
 
 JWTs expire after 30 minutes by default. The browser stores the token for the session; changing the secret invalidates issued tokens. Password changes do not revoke existing tokens.
 
 ## Tests and builds
 
-From `backend`, install test dependencies with `.\.venv\Scripts\python.exe -m pip install -r requirements-test.txt`, then run `.\.venv\Scripts\python.exe -m pytest`. The auth tests use SQLite. The favourites tests need PostGIS: set `TEST_DATABASE_URL` to a separate database (setup steps at the top of `tests/test_favorites.py`), otherwise they are skipped. The importer is not tested. From `frontend`, run `npm test` (Vitest), `npm run lint` (Oxlint), and `npm run build`; `npm run preview` previews the build.
+From `backend`, install test dependencies with `.\.venv\Scripts\python.exe -m pip install -r requirements-test.txt`, then run `.\.venv\Scripts\python.exe -m pytest`. The auth and preferences tests use SQLite. The favourites tests need PostGIS: set `TEST_DATABASE_URL` to a separate database (setup steps at the top of `tests/test_favorites.py`), otherwise they are skipped. The importer is not tested. From `frontend`, run `npm test` (Vitest), `npm run lint` (Oxlint), and `npm run build`; `npm run preview` previews the build.
 
 ## GIS pipeline and deployment
 
