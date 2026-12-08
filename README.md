@@ -74,10 +74,11 @@ Set `JWT_SECRET` to the generated value and configure `DATABASE_URL` and `CORS_O
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
 ```
 
-To populate a new database, run the following separately from `backend` before or while the API is running. **This replaces all existing spot data** with `gis/outputs/webapp/spots.geojson`; do not rerun it casually.
+To load or refresh the spots, run the following separately from `backend` before or while the API is running. It updates one area from `gis/outputs/webapp/spots.geojson` (or a file given after `--area`) and leaves other areas alone. A spot found again within 10 m (`--match-m`) keeps its id, so links and favourites stay valid; new spots get new ids; spots the new run no longer finds are deleted. Add `--dry-run` first to see the counts without changing anything.
 
 ```powershell
-.\.venv\Scripts\python.exe -m scripts.import_spots
+.\.venv\Scripts\python.exe -m scripts.import_spots --area east_coast --dry-run
+.\.venv\Scripts\python.exe -m scripts.import_spots --area east_coast
 ```
 
 3. In another terminal, from `frontend`, create `.env` if needed, then install and start:
@@ -95,16 +96,21 @@ Open <http://localhost:5173>. The API documentation is at <http://localhost:8000
 | Endpoint | Authentication | Purpose |
 |---|---|---|
 | `GET /api/health`, `GET /api/health/db` | Public | Health and PostGIS checks. |
-| `GET /api/spots`, `GET /api/spots/{spot_id}` | Public | GeoJSON spots and details. The list supports `bbox`, `safety`, `difficulty_max`, `height_min` and `height_max`. |
+| `GET /api/spots`, `GET /api/spots/{spot_id}` | Public | GeoJSON spots and details. Each spot has an `area` (e.g. `east_coast`). The list supports `area`, `bbox`, `safety`, `difficulty_max`, `height_min` and `height_max`. |
 | `POST /api/auth/register`, `POST /api/auth/login` | Public | Register or log in and receive a bearer token. |
 | `GET /api/auth/me`, `PATCH /api/auth/me` | Bearer token | Read the account or update its name. |
-| `POST /api/auth/change-password` | Bearer token | Change the account password. |
+| `DELETE /api/auth/me` | Bearer token | Delete the account with its favourites and preferences; body `{"password": ...}` confirms it. |
+| `POST /api/auth/change-password` | Bearer token | Change the account password. Signs out every other session and returns a new token for this one. |
+| `GET /api/favorites`, `PUT /api/favorites/{spot_id}`, `DELETE /api/favorites/{spot_id}` | Bearer token | The account's saved spots (newest first, same shape as `/api/spots`), save a spot, unsave it. |
+| `GET /api/preferences`, `PUT /api/preferences` | Bearer token | The account's `level` (`beginner`, `intermediate`, `advanced`), `max_height_m` and `max_walk_m` (from parking); `null` means no limit. `PUT` replaces all three. |
+
+Login tokens last 8 hours (`JWT_ACCESS_TOKEN_MINUTES`). After 5 wrong passwords for one email, or 20 from one address, within 15 minutes, login answers `429 Too Many Requests` until the oldest failure is 15 minutes old.
 
 JWTs expire after 30 minutes by default. The browser stores the token for the session; changing the secret invalidates issued tokens. Password changes do not revoke existing tokens.
 
 ## Tests and builds
 
-From `backend`, install test dependencies with `.\.venv\Scripts\python.exe -m pip install -r requirements-test.txt`, then run `.\.venv\Scripts\python.exe -m pytest`. These tests use SQLite and do not verify PostGIS or the importer. From `frontend`, run `npm test` (Vitest), `npm run lint` (Oxlint), and `npm run build`; `npm run preview` previews the build.
+From `backend`, install test dependencies with `.\.venv\Scripts\python.exe -m pip install -r requirements-test.txt`, then run `.\.venv\Scripts\python.exe -m pytest`. The auth and preferences tests use SQLite. The favourites tests need PostGIS: set `TEST_DATABASE_URL` to a separate database (setup steps at the top of `tests/test_favorites.py`), otherwise they are skipped. The importer is not tested. From `frontend`, run `npm test` (Vitest), `npm run lint` (Oxlint), and `npm run build`; `npm run preview` previews the build.
 
 ## GIS pipeline and deployment
 
@@ -116,7 +122,7 @@ Docker Compose provisions the database only. The backend includes `scripts/build
 
 - Missing `JWT_SECRET`: configure it in `backend/.env` before migrations or API startup.
 - Database unavailable or password rejected: check Docker, the port and the credentials of the existing database against `DATABASE_URL`.
-- No spots: check `/api/spots` and import the dataset only if replacing existing spots is intended.
+- No spots: check `/api/spots`, then import the area with `scripts.import_spots --area ...` (try `--dry-run` first).
 - Missing `VITE_API_URL`: configure `frontend/.env` and restart Vite.
 
 ## Roadmap

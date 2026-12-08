@@ -1,7 +1,7 @@
 """Database queries for spots, turned into the response shapes in app/schemas/spot.py."""
 import json
 
-from sqlalchemy import func, select
+from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session
 
 from app.models import Spot
@@ -24,20 +24,16 @@ from app.schemas.spot import (
 def list_spots(
     db: Session,
     *,
+    area: str | None = None,
     bbox: tuple[float, float, float, float] | None = None,
     safety_levels: list[int] | None = None,
     difficulty_max: int | None = None,
     height_min: float | None = None,
     height_max: float | None = None,
 ) -> SpotCollection:
-    query = select(
-        Spot.id,
-        Spot.safety,
-        Spot.difficulty,
-        Spot.height_m,
-        func.ST_X(Spot.location).label("lon"),
-        func.ST_Y(Spot.location).label("lat"),
-    ).order_by(Spot.id)
+    query = map_query().order_by(Spot.id)
+    if area is not None:
+        query = query.where(Spot.area == area)
     if bbox is not None:
         # && compares bounding boxes, which uses the spatial index; for points that is exact.
         query = query.where(Spot.location.op("&&")(func.ST_MakeEnvelope(*bbox, 4326)))
@@ -49,13 +45,30 @@ def list_spots(
         query = query.where(Spot.height_m >= height_min)
     if height_max is not None:
         query = query.where(Spot.height_m <= height_max)
+    return to_collection(db, query)
 
+
+def map_query() -> Select:
+    """The columns a map marker needs; add filters and an order, then pass it to to_collection."""
+    return select(
+        Spot.id,
+        Spot.area,
+        Spot.safety,
+        Spot.difficulty,
+        Spot.height_m,
+        func.ST_X(Spot.location).label("lon"),
+        func.ST_Y(Spot.location).label("lat"),
+    )
+
+
+def to_collection(db: Session, query: Select) -> SpotCollection:
     return SpotCollection(features=[
         SpotFeature(
             id=row.id,
             geometry={"coordinates": (row.lon, row.lat)},
             properties=SpotMapProperties(
-                id=row.id, safety=SAFETY_BY_LEVEL[row.safety], difficulty=row.difficulty, height_m=row.height_m,
+                id=row.id, area=row.area, safety=SAFETY_BY_LEVEL[row.safety], difficulty=row.difficulty,
+                height_m=row.height_m,
             ),
         )
         for row in db.execute(query)
@@ -80,6 +93,7 @@ def get_spot(db: Session, spot_id: int) -> SpotDetail | None:
 
     return SpotDetail(
         id=s.id,
+        area=s.area,
         safety=SAFETY_BY_LEVEL[s.safety],
         difficulty=s.difficulty,
         location=(row.lon, row.lat),
