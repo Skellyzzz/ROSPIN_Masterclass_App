@@ -9,9 +9,9 @@ from app.db.base import Base
 class Favorite(Base):
     """A spot a user saved.
 
-    spot_id has no foreign key on purpose: scripts/import_spots.py deletes and re-inserts every spot,
-    which a foreign key would block (or, with ON DELETE CASCADE, would wipe every favourite).
-    Spot ids are the pipeline's numbers and stay the same across imports.
+    spot_id has no foreign key on purpose: scripts/import_spots.py deletes the spots a new pipeline run
+    no longer finds, which a foreign key would block. A favourite of a deleted spot is no longer listed.
+    Spot ids stay the same across imports (see Spot.id).
     """
 
     __tablename__ = "favorites"

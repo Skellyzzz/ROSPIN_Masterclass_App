@@ -35,6 +35,9 @@ def parse_safety(safety: str | None) -> list[int] | None:
 @router.get("", response_model=SpotCollection)
 def list_spots(
     db: Annotated[Session, Depends(get_db)],
+    area: Annotated[str | None, Query(
+        pattern=r"^[a-z0-9_]+$", description="Only spots of this area", examples=["east_coast"],
+    )] = None,
     bbox: Annotated[str | None, Query(
         description="Only spots inside this box: minLon,minLat,maxLon,maxLat", examples=["3.29,39.49,3.31,39.51"],
     )] = None,
@@ -50,6 +53,7 @@ def list_spots(
         raise HTTPException(422, "height_min must not be greater than height_max")
     return spots_service.list_spots(
         db,
+        area=area,
         bbox=parse_bbox(bbox),
         safety_levels=parse_safety(safety),
         difficulty_max=difficulty_max,

@@ -2,8 +2,8 @@
 
 Run from the backend/ folder, after `alembic upgrade head`:
 
-    python -m scripts.import_spots                       # default: ../gis/outputs/webapp/spots.geojson
-    python -m scripts.import_spots path/to/spots.geojson
+    python -m scripts.import_spots --area east_coast                          # ../gis/outputs/webapp/spots.geojson
+    python -m scripts.import_spots --area palma path/to/spots.geojson --dry-run   # only print what would change
 
 The pipeline (gis/scripts/cliff_analysis.py, wave_exposure.py, export_app.py) writes language-neutral
 codes next to its Romanian texts, e.g. seabed_code = "sand" and
@@ -12,14 +12,22 @@ This script copies the codes and checks each one against the lists below. An unk
 pipeline gained a value the frontend cannot translate yet: the script stops and lists it instead of
 importing it. Add it here (and a translation in the frontend), then run the import again.
 
-The import replaces every spot in one transaction: run it again after the pipeline changes.
+An import updates one area, in one transaction, and leaves the other areas alone. Spot ids belong to
+the database, not to the pipeline (whose numbers start at 1 on every run), so a spot keeps its id,
+and with it its links and favourites, as long as a new run finds it in the same place:
+  - a new spot within --match-m metres of an existing one in the area is the same spot: updated, same id;
+  - a new spot with none nearby is added with a new id;
+  - an existing spot the new run no longer finds is deleted.
+Run it again after the pipeline changes.
 """
 import argparse
 import json
+import math
+import re
 import sys
 from pathlib import Path
 
-from sqlalchemy import delete
+from sqlalchemy import delete, func, select
 
 from app.db.session import SessionLocal
 from app.models import Spot
@@ -71,12 +79,14 @@ def line(coords: list[list[float]] | None) -> str | None:
     return "SRID=4326;LINESTRING(" + ", ".join(f"{x} {y}" for x, y in coords) + ")"
 
 
-def to_spot(feature: dict) -> Spot:
+def spot_fields(feature: dict, area: str) -> dict:
+    """The column values for one pipeline spot; the id is left out, the import decides it."""
     p = feature["properties"]
     if "issue_codes" not in p:
         raise UnknownCode("no issue_codes field: spots.geojson is from an older pipeline, rerun export_app.py")
-    return Spot(
-        id=p["id"],
+    return dict(
+        area=area,
+        source_id=p["id"],
         location=point(feature["geometry"]["coordinates"]),
         landing=point(p["landing"]),
         swim_route=line(p.get("swim")),
@@ -116,11 +126,42 @@ def to_spot(feature: dict) -> Spot:
     )
 
 
+def distance_m(a: tuple[float, float], b: tuple[float, float]) -> float:
+    """Great-circle distance between two lon/lat points; exact enough for a few metres."""
+    lon1, lat1, lon2, lat2 = map(math.radians, (*a, *b))
+    h = math.sin((lat2 - lat1) / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin((lon2 - lon1) / 2) ** 2
+    return 2 * 6_371_000 * math.asin(math.sqrt(h))
+
+
+def match(new: list[tuple[float, float]], old: dict[int, tuple[float, float]], max_m: float) -> dict[int, int]:
+    """Pairs each new spot (index in new) with at most one existing spot id, closest pairs first."""
+    pairs = sorted(
+        (d, i, spot_id)
+        for i, point in enumerate(new)
+        for spot_id, old_point in old.items()
+        if (d := distance_m(point, old_point)) <= max_m
+    )
+    matched: dict[int, int] = {}
+    taken: set[int] = set()
+    for _, i, spot_id in pairs:
+        if i not in matched and spot_id not in taken:
+            matched[i] = spot_id
+            taken.add(spot_id)
+    return matched
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("source", nargs="?", type=Path, default=DEFAULT_SOURCE,
                         help="spots.geojson from gis/scripts/export_app.py")
+    parser.add_argument("--area", required=True,
+                        help="which area this run covers, e.g. east_coast or palma (lowercase, digits, _)")
+    parser.add_argument("--match-m", type=float, default=10.0,
+                        help="a new spot this close to an existing one keeps its id (default 10 m)")
+    parser.add_argument("--dry-run", action="store_true", help="print what would change, change nothing")
     args = parser.parse_args()
+    if not re.fullmatch(r"[a-z0-9_]+", args.area):
+        parser.error("--area must be lowercase letters, digits and _, e.g. east_coast")
 
     features = json.loads(args.source.read_text(encoding="utf-8"))["features"]
 
@@ -128,7 +169,7 @@ def main() -> None:
     spots, errors = [], []
     for feature in features:
         try:
-            spots.append(to_spot(feature))
+            spots.append(spot_fields(feature, args.area))
         except UnknownCode as e:
             errors.append(f"spot {feature['properties'].get('id')}: {e}")
     if errors:
@@ -136,10 +177,30 @@ def main() -> None:
         print("\n".join(f"  {e}" for e in errors))
         sys.exit(1)
 
-    with SessionLocal() as db, db.begin():
-        db.execute(delete(Spot))
-        db.add_all(spots)
-    print(f"Imported {len(spots)} spots from {args.source}")
+    with SessionLocal() as db:
+        rows = db.execute(
+            select(Spot.id, func.ST_X(Spot.location), func.ST_Y(Spot.location)).where(Spot.area == args.area)
+        )
+        old = {spot_id: (lon, lat) for spot_id, lon, lat in rows}
+        new = [tuple(f["geometry"]["coordinates"][:2]) for f in features]
+        matched = match(new, old, args.match_m)
+        gone = sorted(set(old) - set(matched.values()))
+
+        for i, fields in enumerate(spots):
+            if i in matched:
+                db.merge(Spot(id=matched[i], **fields))
+            else:
+                db.add(Spot(**fields))
+        if gone:
+            db.execute(delete(Spot).where(Spot.id.in_(gone)))
+
+        print(f"Area {args.area} from {args.source}: kept {len(matched)} spot(s) (same id), "
+              f"added {len(spots) - len(matched)}, removed {len(gone)}" + (f": ids {gone}" if gone else ""))
+        if args.dry_run:
+            db.rollback()
+            print("Dry run: nothing was changed.")
+        else:
+            db.commit()
 
 
 if __name__ == "__main__":

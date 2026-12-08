@@ -1,5 +1,5 @@
 from geoalchemy2 import Geometry
-from sqlalchemy import CheckConstraint, Float, Integer, SmallInteger, Text
+from sqlalchemy import CheckConstraint, Float, Identity, Integer, SmallInteger, Text
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -16,10 +16,16 @@ class Spot(Base):
     __table_args__ = (
         CheckConstraint("safety BETWEEN 1 AND 3", name="safety_range"),
         CheckConstraint("difficulty BETWEEN 1 AND 5", name="difficulty_range"),
+        CheckConstraint("area ~ '^[a-z0-9_]+$'", name="area_code"),
     )
 
-    # The pipeline's spot number (feature id in cliff_spots.gpkg).
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    # Given by the database once and never changed, so links (/spot?id=42) and favourites stay valid.
+    # scripts/import_spots.py keeps a spot's id when a new pipeline run finds it in the same place.
+    id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
+    # Which pipeline run the spot comes from, e.g. "east_coast" or "palma"; an import replaces one area.
+    area: Mapped[str] = mapped_column(Text, nullable=False, index=True)
+    # The pipeline's own number (feature id in cliff_spots.gpkg). It changes between runs: for debugging only.
+    source_id: Mapped[int | None] = mapped_column(Integer)
 
     # Geometry, lon/lat (WGS84). GeoAlchemy2 adds a spatial (GiST) index to each column.
     location = mapped_column(Geometry("POINT", srid=4326), nullable=False)  # where you jump from

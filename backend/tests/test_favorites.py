@@ -31,7 +31,7 @@ pytestmark = pytest.mark.skipif(not TEST_DATABASE_URL, reason="TEST_DATABASE_URL
 def make_spot(spot_id: int, lon: float = 3.3, lat: float = 39.5) -> Spot:
     point = f"SRID=4326;POINT({lon} {lat})"
     return Spot(
-        id=spot_id, location=point, landing=point, safety=1, difficulty=2, height_m=5.0,
+        id=spot_id, area="east_coast", location=point, landing=point, safety=1, difficulty=2, height_m=5.0,
         crevasse_behind=False, issues=[], months={}, best_months=[],
     )
 
@@ -121,7 +121,7 @@ def test_survive_spot_reimport_and_go_with_the_user(client):
     ana = sign_up(http, "ana@example.com")
     http.put("/api/favorites/1", headers=ana)
 
-    # scripts/import_spots.py deletes every spot and inserts them again with the same ids.
+    # A spot a new pipeline run no longer finds is deleted, and comes back with its id if it is found again.
     with Session(engine) as session:
         session.execute(delete(Spot))
         session.commit()
