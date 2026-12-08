@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Droplets, LayoutDashboard, LogOut, Map, MapPin, Menu, UserRound, Waves, X, type LucideIcon } from 'lucide-react'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Heart, LayoutDashboard, LogOut, Map, Menu, Settings, UserRound, X, type LucideIcon } from 'lucide-react'
 import Logo from '@/components/ui/Logo'
 import { useAuth } from '@/auth/AuthContext'
+import { PAGES } from '@/pages'
 
 type NavigationItem = { label: string; path: string; icon: LucideIcon; end?: boolean }
 const navigation: NavigationItem[] = [
     { label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard, end: true },
     { label: 'Map Explorer', path: '/map', icon: Map },
-    { label: 'Cliff Jumping Spots', path: '/spots', icon: MapPin },
-    { label: 'Water Quality', path: '/water-quality', icon: Droplets },
-    { label: 'Oil Spill Detection', path: '/oil-spill', icon: Waves },
+    { label: 'Favourites', path: PAGES.favourites, icon: Heart },
+    { label: 'Preferences', path: PAGES.preferences, icon: Settings },
 ]
 
 export default function AuthenticatedLayout() {
@@ -72,7 +72,9 @@ export default function AuthenticatedLayout() {
                     <button ref={closeRef} type="button" aria-label="Close menu" onClick={closeMenu} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-white/10 lg:hidden"><X aria-hidden="true" /></button>
                 </div>
                 <nav aria-label="Main" className="space-y-1">
-                    {navigation.map(({ label, path, icon: Icon, end }) => <NavLink key={path} to={path} end={end} className={linkClass}><Icon size={20} aria-hidden="true" /><span>{label}</span></NavLink>)}
+                    {navigation.map(({ label, path, icon: Icon, end }) => path === '/map' && location.pathname === '/spot'
+                        ? <Link key={path} to={path} aria-current="page" className={linkClass({ isActive: true })}><Icon size={20} aria-hidden="true" /><span>{label}</span></Link>
+                        : <NavLink key={path} to={path} end={end} className={linkClass}><Icon size={20} aria-hidden="true" /><span>{label}</span></NavLink>)}
                 </nav>
                 <div className="mt-auto border-t border-white/10 pt-4">
                     {user && <div className="mb-3 flex min-w-0 items-center gap-3 px-2"><span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-aqua/20 font-bold text-aqua">{initials}</span><div className="min-w-0"><p className="truncate font-semibold">{name}</p><p className="truncate text-sm text-white/75">{user.email}</p></div></div>}
@@ -80,7 +82,7 @@ export default function AuthenticatedLayout() {
                     <button type="button" onClick={() => { logout(); navigate('/login', { replace: true }) }} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-left font-semibold text-white/85 hover:bg-white/10 hover:text-white"><LogOut size={20} aria-hidden="true" />Logout</button>
                 </div>
             </aside>
-            <main id="main-content" tabIndex={-1} className="hero-sea min-h-[calc(100vh-4rem)] min-w-0 p-4 sm:p-8 lg:ml-72 lg:min-h-screen lg:p-10"><Outlet /></main>
+            <main id="main-content" tabIndex={-1} className={`hero-sea min-w-0 lg:ml-72 ${location.pathname === '/map' ? 'flex h-[calc(100dvh-4rem)] min-h-0 flex-col overflow-hidden p-3 lg:h-dvh' : 'min-h-[calc(100vh-4rem)] p-4 sm:p-8 lg:min-h-screen lg:p-10'}`}><Outlet /></main>
         </div>
     )
 }

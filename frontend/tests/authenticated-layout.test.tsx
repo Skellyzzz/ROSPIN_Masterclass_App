@@ -4,11 +4,19 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../src/App'
+import type { SpotFeature } from '../src/api/types'
 import '../src/i18n'
+
+vi.mock('../src/components/map/SpotMap', () => ({
+  default: ({ spots, allSpots }: { spots: SpotFeature[], allSpots: SpotFeature[] }) => (
+    <div data-testid="spot-map" data-spots={JSON.stringify(spots)} data-all-spots={JSON.stringify(allSpots)} />
+  ),
+}))
 
 const user = { id: 1, first_name: 'Ada', last_name: 'Lovelace', email: 'ada@example.com' }
 const token = 'test-access-token'
-const routes = ['/dashboard', '/map', '/spots', '/water-quality', '/oil-spill']
+const routes = ['/dashboard', '/map', '/favourites', '/preferences']
+const spot = { type: 'Feature', id: 1, geometry: { type: 'Point', coordinates: [3.1, 39.1] }, properties: { id: 1, safety: 'promising', difficulty: 1, height_m: 3 } }
 
 function renderApp(path: string, authenticated = true) {
   window.history.replaceState({}, '', path)
@@ -31,6 +39,7 @@ beforeEach(() => {
         ? Response.json(user)
         : Response.json({ detail: 'Invalid or missing credentials' }, { status: 401 })
     }
+    if (url.pathname === '/api/spots') return Response.json({ type: 'FeatureCollection', features: [spot] })
     return Response.json({ detail: `Unexpected request: ${url.pathname}` }, { status: 404 })
   }))
 })
@@ -43,10 +52,12 @@ afterEach(() => {
 })
 
 describe('authenticated layout', () => {
-  it('shows the GIS prototype inside the authenticated map page', async () => {
+  it('shows the map with loaded spots inside the authenticated map page', async () => {
     renderApp('/map')
-    const map = await screen.findByTitle('Mallorca GIS map')
-    expect(map).toHaveAttribute('src', '/gis-prototype/index.html')
+    const map = await screen.findByTestId('spot-map')
+    await waitFor(() => expect(map).toHaveAttribute('data-spots', JSON.stringify([spot])))
+    expect(map).toHaveAttribute('data-all-spots', JSON.stringify([spot]))
+    expect(screen.getByText('1 of 1 spots shown')).toBeVisible()
     expect(screen.getByText(/always check conditions on site/i)).toBeVisible()
   })
   it('provides navigation links to all authenticated routes and follows them', async () => {
@@ -61,11 +72,26 @@ describe('authenticated layout', () => {
     }
   })
 
-  it('marks Spots active on a nested spot route', async () => {
-    renderApp('/spots/123')
+  it('marks Map Explorer active on a spot detail route', async () => {
+    renderApp('/spot?id=123')
     const nav = await screen.findByRole('navigation', { name: 'Main' })
-    const link = within(nav).getAllByRole('link').find((item) => item.getAttribute('href') === '/spots')
+    const link = within(nav).getAllByRole('link').find((item) => item.getAttribute('href') === '/map')
     expect(link).toHaveAttribute('aria-current', 'page')
+  })
+
+  it.each([['/favourites', 'Favourites'], ['/preferences', 'Preferences']])('shows the %s placeholder and highlights its link', async (route, title) => {
+    renderApp(route)
+    expect(await screen.findByRole('heading', { name: title })).toBeVisible()
+    expect(screen.getByText('Coming soon.')).toBeVisible()
+    const nav = screen.getByRole('navigation', { name: 'Main' })
+    expect(within(nav).getByRole('link', { name: title })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it.each(['/spots', '/spots/123', '/water-quality', '/oil-spill'])('does not expose the removed page %s', async (route) => {
+    renderApp(route)
+    const nav = await screen.findByRole('navigation', { name: 'Main' })
+    expect(within(nav).queryByRole('link', { name: /cliff jumping spots|water quality|oil spill detection/i })).not.toBeInTheDocument()
+    expect(await screen.findByText(/page not found/i)).toBeVisible()
   })
 
   it('opens the mobile drawer and closes it with Escape', async () => {

@@ -121,7 +121,7 @@ describe('dashboard', () => {
     renderDashboard()
     await screen.findByText('Cala Alpha')
     const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'))
-    expect(hrefs).toEqual(expect.arrayContaining(['/spots', '/water-quality', '/oil-spill']))
+    expect(hrefs).toEqual(['/map'])
   })
 
   it('presents alerts newest first with readable quality and severity', async () => {

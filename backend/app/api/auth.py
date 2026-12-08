@@ -2,6 +2,9 @@ from typing import Annotated
 
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from fastapi.routing import APIRoute
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -11,10 +14,26 @@ from app.core.config import settings
 from app.core.security import DUMMY_HASH, create_access_token, password_hash
 from app.db.session import get_db
 from app.models.user import User
-from app.schemas.auth import AuthResponse, Credentials, Registration, UserResponse
+from app.schemas.auth import AuthResponse, Credentials, PasswordChange, ProfileUpdate, Registration, UserResponse
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 bearer = HTTPBearer(auto_error=False)
+
+
+class PasswordRoute(APIRoute):
+    def get_route_handler(self):
+        handler = super().get_route_handler()
+
+        async def safe_handler(request):
+            try:
+                return await handler(request)
+            except RequestValidationError:
+                return JSONResponse(status_code=422, content={"detail": "Invalid request"})
+
+        return safe_handler
+
+
+password_router = APIRouter(route_class=PasswordRoute)
 
 
 def unauthorized(detail: str = "Invalid or missing credentials") -> HTTPException:
@@ -71,3 +90,23 @@ def login(data: Credentials, db: Annotated[Session, Depends(get_db)]) -> AuthRes
 @router.get("/me", response_model=UserResponse)
 def me(user: Annotated[User, Depends(current_user)]) -> User:
     return user
+
+
+@router.patch("/me", response_model=UserResponse)
+def update_me(data: ProfileUpdate, user: Annotated[User, Depends(current_user)], db: Annotated[Session, Depends(get_db)]) -> User:
+    for field, value in data.model_dump(exclude_unset=True).items():
+        setattr(user, field, value)
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+@password_router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
+def change_password(data: PasswordChange, user: Annotated[User, Depends(current_user)], db: Annotated[Session, Depends(get_db)]) -> None:
+    if not password_hash.verify(data.current_password, user.password_hash):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid credentials")
+    user.password_hash = password_hash.hash(data.new_password)
+    db.commit()
+
+
+router.include_router(password_router)

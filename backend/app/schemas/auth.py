@@ -25,6 +25,23 @@ class Registration(Credentials):
         return value
 
 
+class ProfileUpdate(BaseModel):
+    first_name: str | None = Field(default=None, min_length=1, max_length=100)
+    last_name: str | None = Field(default=None, min_length=1, max_length=100)
+
+    @field_validator("first_name", "last_name", mode="before")
+    @classmethod
+    def strip_name(cls, value):
+        if value is None:
+            raise ValueError("Name must not be null")
+        return value.strip() if isinstance(value, str) else value
+
+
+class PasswordChange(BaseModel):
+    current_password: str = Field(min_length=1, max_length=1024)
+    new_password: str = Field(min_length=8, max_length=1024)
+
+
 class UserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

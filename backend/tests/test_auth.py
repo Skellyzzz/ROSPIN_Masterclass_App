@@ -79,3 +79,41 @@ def test_bearer_tokens(client):
 def test_user_model_registered_for_migrations():
     import app.models
     assert "User" in app.models.__all__
+
+
+def test_update_profile(client):
+    http, _ = client
+    body = http.post("/api/auth/register", json={"first_name": "Ana", "last_name": "Pop", "email": "ana@example.com", "password": "password123"}).json()
+    headers = {"Authorization": f"Bearer {body['token']}"}
+    assert http.patch("/api/auth/me", json={"first_name": "Other"}).status_code == 401
+    response = http.patch("/api/auth/me", headers=headers, json={"first_name": "  Maria  ", "last_name": "  Ionescu "})
+    assert response.status_code == 200
+    assert response.json() == {**body["user"], "first_name": "Maria", "last_name": "Ionescu"}
+    response = http.patch("/api/auth/me", headers=headers, json={"first_name": " Ana "})
+    assert response.json()["last_name"] == "Ionescu"
+    for data in [{"first_name": "  "}, {"last_name": "x" * 101}, {"first_name": None}]:
+        assert http.patch("/api/auth/me", headers=headers, json=data).status_code == 422
+    assert http.get("/api/auth/me", headers=headers).json()["first_name"] == "Ana"
+
+
+def test_change_password(client):
+    http, engine = client
+    body = http.post("/api/auth/register", json={"first_name": "Ana", "last_name": "Pop", "email": "ana@example.com", "password": "password123"}).json()
+    headers = {"Authorization": f"Bearer {body['token']}"}
+    payload = {"current_password": "password123", "new_password": "newpassword123"}
+    assert http.post("/api/auth/change-password", json=payload).status_code == 401
+    response = http.post("/api/auth/change-password", headers=headers, json={**payload, "new_password": "short"})
+    assert response.status_code == 422
+    assert "short" not in response.text and payload["current_password"] not in response.text
+    response = http.post("/api/auth/change-password", headers=headers, json={**payload, "current_password": "wrong"})
+    assert response.status_code == 400
+    assert "wrong" not in response.text and payload["new_password"] not in response.text
+    response = http.post("/api/auth/change-password", headers=headers, json=payload)
+    assert response.status_code == 204
+    assert "password" not in response.text.lower()
+    assert http.post("/api/auth/login", json={"email": "ana@example.com", "password": "password123"}).status_code == 401
+    assert http.post("/api/auth/login", json={"email": "ana@example.com", "password": "newpassword123"}).status_code == 200
+    with Session(engine) as session:
+        user = session.scalar(select(User))
+        assert user.password_hash != payload["new_password"]
+        assert password_hash.verify(payload["new_password"], user.password_hash)

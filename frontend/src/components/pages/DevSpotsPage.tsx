@@ -7,7 +7,6 @@ import { ApiError } from '@/api/client'
 import { getSpot, getSpots } from '@/api/spots'
 import type { SpotCollection, SpotDetail } from '@/api/types'
 import { config } from '@/config'
-import { LANGUAGES } from '@/i18n'
 
 function useErrorText() {
     const { t } = useTranslation()
@@ -18,7 +17,7 @@ function useErrorText() {
 }
 
 export default function DevSpotsPage() {
-    const { t, i18n } = useTranslation()
+    const { t } = useTranslation()
     const errorText = useErrorText()
     const [spots, setSpots] = useState<SpotCollection | null>(null)
     const [listError, setListError] = useState<string | null>(null)
@@ -57,18 +56,6 @@ export default function DevSpotsPage() {
             <header className="flex flex-wrap items-center gap-3">
                 <h1 className="text-xl font-bold">Dev: API check</h1>
                 <span className="text-white/60">{config.apiUrl}</span>
-                <span className="ml-auto flex gap-2">
-                    {LANGUAGES.map((lng) => (
-                        <button
-                            key={lng}
-                            type="button"
-                            onClick={() => void i18n.changeLanguage(lng)}
-                            className={`rounded border px-2 py-1 ${i18n.resolvedLanguage === lng ? 'bg-white/20' : ''}`}
-                        >
-                            {t(`language.${lng}`)}
-                        </button>
-                    ))}
-                </span>
             </header>
 
             <section>

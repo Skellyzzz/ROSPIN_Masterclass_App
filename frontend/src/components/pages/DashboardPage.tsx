@@ -59,13 +59,13 @@ export default function DashboardPage() {
             </ul>}</Content>
         </Section>
         <div className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-2">
-            <Section id="dashboard-spots" title="Cliff jumping locations" sample={dashboardFlags.useMockSpots} link="/spots">
+            <Section id="dashboard-spots" title="Cliff jumping locations" sample={dashboardFlags.useMockSpots} link="/map">
                 <Content section={spots} empty={(data) => !data.length}>{(data) => <ul className="space-y-3">{data.slice(0, 4).map((spot) => <li key={spot.id} className="rounded-xl bg-white/5 p-4"><div className="flex flex-wrap justify-between gap-2"><h3 className="font-bold">{spot.name ?? `Spot ${number.format(spot.id)}`}</h3><span className={badge}>{spot.safety}</span></div><p className="mt-1 text-sm text-white/80">{number.format(spot.location[1])}, {number.format(spot.location[0])}</p><p className="mt-2 text-sm">{number.format(spot.heightM)} m · Difficulty {number.format(spot.difficulty)}</p></li>)}</ul>}</Content>
             </Section>
-            <Section id="dashboard-water" title="Water quality observations" sample={dashboardFlags.useMockWaterQuality} link="/water-quality">
+            <Section id="dashboard-water" title="Water quality observations" sample={dashboardFlags.useMockWaterQuality}>
                 <Content section={water} empty={(data) => !data.length}>{(data) => <ul className="space-y-3">{data.map((item) => <li key={item.id} className="rounded-xl bg-white/5 p-4"><div className="flex flex-wrap justify-between gap-2"><h3 className="font-bold">{item.location}</h3><span className={`${badge} ${item.quality === 'good' ? 'bg-emerald-900' : item.quality === 'moderate' ? 'bg-amber-900' : 'bg-red-900'}`}>Quality: {item.quality}</span></div><p className="mt-1 text-sm text-white/80">{date.format(new Date(item.date))}</p><p className="mt-2 text-sm">pH: {item.measurements.ph == null ? '—' : number.format(item.measurements.ph)} · Oxygen: {item.measurements.dissolvedOxygenMgL == null ? '—' : number.format(item.measurements.dissolvedOxygenMgL)} mg/L · Temperature: {item.measurements.temperatureC == null ? '—' : number.format(item.measurements.temperatureC)} °C</p></li>)}</ul>}</Content>
             </Section>
-            <Section id="dashboard-oil" title="Potential oil spill detections" sample={dashboardFlags.useMockOilSpills} link="/oil-spill">
+            <Section id="dashboard-oil" title="Potential oil spill detections" sample={dashboardFlags.useMockOilSpills}>
                 <Content section={oil} empty={(data) => !data.length}>{(data) => <ul className="space-y-3">{data.map((item) => <li key={item.id} className="rounded-xl bg-white/5 p-4"><div className="flex flex-wrap justify-between gap-2"><h3 className="font-bold">{item.location}</h3><span className={badge}>Status: {item.status}</span></div><p className="mt-1 text-sm text-white/80">{date.format(new Date(item.date))}</p><p className="mt-2 text-sm">Confidence: {percent.format(item.confidence)}</p></li>)}</ul>}</Content>
             </Section>
             <Section id="dashboard-alerts" title="Recent environmental alerts" sample={dashboardFlags.useMockAlerts}>

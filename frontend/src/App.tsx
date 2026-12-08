@@ -4,9 +4,11 @@ import LoginPage from '@/components/pages/LoginPage'
 import SignUpPage from '@/components/pages/SignUpPage'
 import DevSpotsPage from '@/components/pages/DevSpotsPage'
 import MapExplorerPage from '@/components/pages/MapExplorerPage'
+import SpotDetailPage from '@/components/pages/SpotDetailPage'
 import AuthenticatedLayout from '@/components/layout/AuthenticatedLayout'
 import DashboardPage from '@/components/pages/DashboardPage'
 import { NotFoundPage, PlaceholderPage } from '@/components/pages/AuthenticatedPages'
+import ProfilePage from '@/components/pages/ProfilePage'
 import { AuthProvider, useAuth } from '@/auth/AuthContext'
 import ProtectedRoute from '@/auth/ProtectedRoute'
 import GuestRoute from '@/auth/GuestRoute'
@@ -34,11 +36,10 @@ export default function App() {
             <Route element={<AuthenticatedLayout />}>
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/map" element={<MapExplorerPage />} />
-              <Route path="/spots" element={<PlaceholderPage title="Cliff Jumping Spots" />} />
-              <Route path="/spots/:id" element={<PlaceholderPage title="Cliff Jumping Spots" />} />
-              <Route path="/water-quality" element={<PlaceholderPage title="Water Quality" />} />
-              <Route path="/oil-spill" element={<PlaceholderPage title="Oil Spill Detection" />} />
-              <Route path="/profile" element={<PlaceholderPage title="Profile" />} />
+              <Route path={PAGES.spot} element={<SpotDetailPage />} />
+              <Route path={PAGES.profile} element={<ProfilePage />} />
+              <Route path={PAGES.favourites} element={<PlaceholderPage title="Favourites" />} />
+              <Route path={PAGES.preferences} element={<PlaceholderPage title="Preferences" />} />
               <Route path="*" element={<NotFoundPage />} />
             </Route>
           </Route>

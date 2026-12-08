@@ -6,6 +6,7 @@ export type AuthUser = {
     first_name: string
     last_name: string
     email: string
+    created_at?: string
 }
 
 export type AuthResult = { user: AuthUser; token: string }
@@ -15,6 +16,7 @@ type AuthContextValue = {
     loading: boolean
     login: (result: AuthResult) => void
     logout: () => void
+    updateUser: (user: AuthUser, token: string) => void
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -70,7 +72,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setLoading(false)
     }
 
-    return <AuthContext.Provider value={{ user, loading, login, logout }}>{children}</AuthContext.Provider>
+    function updateUser(updated: AuthUser, token: string) {
+        if (sessionStorage.getItem(tokenKey) !== token) return
+        revision.current++
+        setUser(updated)
+    }
+
+    return <AuthContext.Provider value={{ user, loading, login, logout, updateUser }}>{children}</AuthContext.Provider>
 }
 
 export function useAuth() {

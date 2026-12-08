@@ -1,0 +1,133 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../src/api/client'
+import type { SpotDetail } from '../src/api/types'
+import SpotDetailPage from '../src/components/pages/SpotDetailPage'
+import i18n from '../src/i18n'
+
+const api = vi.hoisted(() => ({ getSpot: vi.fn() }))
+vi.mock('../src/api/spots', () => api)
+
+const spot: SpotDetail = {
+  id: 42,
+  safety: 'promising',
+  difficulty: 2,
+  location: [3.1, 39.1],
+  landing: [3.2, 39.2],
+  issues: [],
+  jump: { height_m: 8, clearance_m: 2, face_angle_deg: 90, run_up_m: 3, ledge_h_m: 1, crevasse_behind: false },
+  water: { min_depth_req_m: 4, depth_est_m: 6, depth_cal_m: 5, seabed: 'sand', bottom_visibility: null, turbidity_fnu: 1, chl_mg_m3: 2 },
+  entry_hazards: { rocks_landing_m2: 0, ortho_rock_out_m2: 0, ortho_rock_base_m2: 0, ortho_foam_pct: 0 },
+  exit: { type: null, distance_m: 20, swim_route: null },
+  exposure: { level: null, facing_deg: 90, open_deg: 180, open_from_deg: 0, open_to_deg: 180, open_mask: null, summer_calm_days_pct: 70 },
+  access: { walk_from_parking_m: 100, off_trail_m: 20 },
+  months: { '1': { calm: 50, rough: 20, sst: 18, foam: 5, turb: 1 } },
+  best_months: [1],
+}
+
+function renderSpot(path = '/spot?id=42') {
+  return render(<MemoryRouter initialEntries={[path]}><SpotDetailPage /></MemoryRouter>)
+}
+
+beforeEach(async () => {
+  vi.resetAllMocks()
+  await i18n.changeLanguage('en')
+  api.getSpot.mockResolvedValue(spot)
+})
+
+afterEach(cleanup)
+
+describe('spot detail', () => {
+  it.each(['/spot', '/spot?id=', '/spot?id=abc', '/spot?id=-1', '/spot?id=1.5'])
+    ('rejects a missing or invalid ID at %s without requesting a spot', (path) => {
+      renderSpot(path)
+      expect(screen.getByText('Spot ID is missing or invalid.')).toBeVisible()
+      expect(api.getSpot).not.toHaveBeenCalled()
+    })
+
+  it('shows loading until the spot arrives', async () => {
+    let resolve!: (value: SpotDetail) => void
+    api.getSpot.mockReturnValue(new Promise<SpotDetail>((done) => { resolve = done }))
+    renderSpot()
+    expect(screen.getByText(/loading/i)).toBeVisible()
+    expect(api.getSpot).toHaveBeenCalledWith(42, expect.any(AbortSignal))
+    await act(async () => resolve(spot))
+    expect(await screen.findByRole('tab', { name: 'Jump' })).toBeVisible()
+    expect(screen.getByRole('tab', { name: '3D view' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getAllByRole('tab')[0]).toHaveAccessibleName('3D view')
+    expect(screen.getByTitle('3D spot prototype').compareDocumentPosition(screen.getByText('Main reasons')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('shows a not-found message for a 404', async () => {
+    api.getSpot.mockRejectedValue(new ApiError('Not found', 404))
+    renderSpot()
+    expect(await screen.findByText('Spot not found.')).toBeVisible()
+    expect(screen.queryByText('Unable to load spot.')).not.toBeInTheDocument()
+  })
+
+  it('shows an error and retries the same spot successfully', async () => {
+    api.getSpot.mockRejectedValueOnce(new ApiError('Offline', null)).mockResolvedValueOnce(spot)
+    const user = userEvent.setup()
+    renderSpot()
+    expect(await screen.findByText('Unable to load spot.')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByRole('tab', { name: 'Jump' })).toBeVisible()
+    expect(screen.queryByText('Unable to load spot.')).not.toBeInTheDocument()
+    expect(api.getSpot).toHaveBeenCalledTimes(2)
+    expect(api.getSpot).toHaveBeenLastCalledWith(42, expect.any(AbortSignal))
+  })
+
+  it('switches tabs and displays the 3D prototype for this spot', async () => {
+    const user = userEvent.setup()
+    renderSpot()
+    const jump = await screen.findByRole('tab', { name: 'Jump' })
+    expect(screen.getByRole('tab', { name: '3D view' })).toHaveAttribute('aria-selected', 'true')
+    await user.click(jump)
+    expect(jump).toHaveAttribute('aria-selected', 'true')
+    for (const name of ['Water', 'Exit & swim', 'Conditions', '3D view']) {
+      const tab = screen.getByRole('tab', { name })
+      await user.click(tab)
+      expect(tab).toHaveAttribute('aria-selected', 'true')
+      expect(jump).toHaveAttribute('aria-selected', 'false')
+    }
+    expect(screen.getByTitle('3D spot prototype')).toHaveAttribute('src', '/gis-prototype/index.html#punct-42')
+    await user.click(jump)
+    expect(jump).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: '3D view' })).toHaveAttribute('aria-selected', 'false')
+  })
+
+  it('supports keyboard navigation between tabs', async () => {
+    const user = userEvent.setup()
+    renderSpot()
+    const jump = await screen.findByRole('tab', { name: 'Jump' })
+    jump.focus()
+    await user.keyboard('{Home}')
+    expect(screen.getByRole('tab', { name: '3D view' })).toHaveFocus()
+    await user.keyboard('{ArrowRight}')
+    expect(jump).toHaveFocus()
+    await user.keyboard('{ArrowRight}')
+    const water = screen.getByRole('tab', { name: 'Water' })
+    expect(water).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(water).toHaveAttribute('aria-selected', 'true')
+    expect(jump).toHaveAttribute('aria-selected', 'false')
+  })
+
+  it('aborts an outstanding request on unmount', async () => {
+    let resolve!: (value: SpotDetail) => void
+    api.getSpot.mockReturnValue(new Promise<SpotDetail>((done) => { resolve = done }))
+    const { unmount } = renderSpot()
+    await waitFor(() => expect(api.getSpot).toHaveBeenCalled())
+    const signal = api.getSpot.mock.calls[0][1] as AbortSignal
+    expect(signal).toBeInstanceOf(AbortSignal)
+    expect(signal.aborted).toBe(false)
+    unmount()
+    expect(signal.aborted).toBe(true)
+    await act(async () => resolve(spot))
+    expect(screen.queryByRole('tab', { name: 'Jump' })).not.toBeInTheDocument()
+  })
+})
