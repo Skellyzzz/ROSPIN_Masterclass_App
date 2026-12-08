@@ -18,6 +18,7 @@ class PointGeometry(BaseModel):
 
 class SpotMapProperties(BaseModel):
     id: int
+    area: str  # e.g. "east_coast", "palma"
     safety: Safety
     difficulty: int  # 1 beginner .. 5 extreme
     height_m: float
@@ -105,6 +106,7 @@ class MonthConditions(BaseModel):
 
 class SpotDetail(BaseModel):
     id: int
+    area: str
     safety: Safety
     difficulty: int
     location: LonLat  # where you jump from
