@@ -53,12 +53,6 @@ const ro: Messages = {
     spotDetail: {
         invalid: 'Identificatorul locului lipsește sau este invalid.', notFound: 'Locul nu a fost găsit.', error: 'Locul nu poate fi încărcat.', retry: 'Reîncearcă', back: 'Înapoi la hartă', title: 'Locul {{id}}', verdict: 'Verdict', reasons: 'Motive principale', noReasons: 'Nu sunt raportate motive.', height: 'Înălțime', depth: 'Adâncime estimată', required: 'Adâncime necesară', unavailable: 'Indisponibil', jump: 'Salt', water: 'Apă', exitSwim: 'Ieșire și înot', conditions: 'Condiții', view3d: 'Vizualizare 3D', iframeTitle: 'Prototip 3D al locului', iframeFallback: 'Dacă prototipul nu se încarcă, deschide-l într-o filă nouă.', openPrototype: 'Deschide prototipul', prototypeHint: 'Selectează locul pe harta prototipului pentru a deschide vizualizarea 3D.', warning: 'Doar pentru preselecție: adâncimea estimată poate avea o eroare de 1–3 m. Verifică întotdeauna la fața locului.', difficulty: 'Dificultate', clearance: 'Distanță de siguranță', runUp: 'Elan', faceAngle: 'Unghiul peretelui', ledge: 'Înălțimea pragului', crevasse: 'Crăpătură în spate', yes: 'Da', no: 'Nu', seabed: 'Fundul mării', visibility: 'Vizibilitatea fundului', turbidity: 'Turbiditate', chlorophyll: 'Clorofilă', exitType: 'Tipul ieșirii', distance: 'Distanța de înot', exposure: 'Expunere', calm: 'Zile calme vara', facing: 'Orientare', months: 'Cele mai bune luni', noMonths: 'Indisponibil',
     },
-    forecast: {
-        title: 'Condiții de azi', loading: 'Se încarcă prognoza marină…', calm: 'Bine azi · valuri calme', moderate: 'Valuri moderate azi', rough: 'Valuri agitate azi', unavailable: 'Prognoză indisponibilă', noData: 'Nu există prognoză de valuri pentru acest loc astăzi.', retry: 'Reîncearcă', maxWave: 'Valul maxim estimat la loc, 09:00–19:00: {{height}} m', method: 'Estimare ajustată după expunerea locului la coastă. Nu garantează siguranța.', source: 'Sursa prognozei:',
-    },
-    dataSources: {
-        label: 'Sursa', analysis: 'Analiza de preselecție DiveSpot', lidar: 'LiDAR PNOA 2024', depth: 'Estimare PlanetScope calibrată cu ICESat-2 (±2 m)', orthophoto: 'Ortofoto PNOA, 25 cm', habitat: 'Harta habitatelor marine din Baleare (IDEIB)', satellite: 'PlanetScope și Sentinel-2', waveHistory: 'Istoric de valuri Open-Meteo și expunerea coastei', bestMonths: 'Istoric de valuri Open-Meteo și Sentinel-2',
-    },
     safety: {
         promising: 'Promițător',
         caution: 'Atenție – verifică',

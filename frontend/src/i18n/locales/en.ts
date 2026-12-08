@@ -54,12 +54,6 @@ const en = {
     spotDetail: {
         invalid: 'Spot ID is missing or invalid.', notFound: 'Spot not found.', error: 'Unable to load spot.', retry: 'Retry', back: 'Back to map', title: 'Spot {{id}}', verdict: 'Verdict', reasons: 'Main reasons', noReasons: 'No reasons reported.', height: 'Height', depth: 'Estimated water depth', required: 'Required depth', unavailable: 'Not available', jump: 'Jump', water: 'Water', exitSwim: 'Exit & swim', conditions: 'Conditions', view3d: '3D view', iframeTitle: '3D spot prototype', iframeFallback: 'If the prototype does not load, open it in a new tab.', openPrototype: 'Open prototype', prototypeHint: 'Select the spot on the prototype map to open its 3D view.', warning: 'For pre-selection only: estimated depth may be off by 1–3 m. Always verify on site.', difficulty: 'Difficulty', clearance: 'Clearance', runUp: 'Run-up', faceAngle: 'Face angle', ledge: 'Ledge height', crevasse: 'Crevasse behind', yes: 'Yes', no: 'No', seabed: 'Seabed', visibility: 'Bottom visibility', turbidity: 'Turbidity', chlorophyll: 'Chlorophyll', exitType: 'Exit type', distance: 'Swim distance', exposure: 'Exposure', calm: 'Summer calm days', facing: 'Facing', months: 'Best months', noMonths: 'Not available',
     },
-    forecast: {
-        title: 'Conditions today', loading: 'Loading marine forecast…', calm: 'Good today · calm waves', moderate: 'Moderate waves today', rough: 'Rough today', unavailable: 'Forecast unavailable', noData: 'No wave forecast is available for this spot today.', retry: 'Try again', maxWave: 'Maximum estimated wave at the spot, 09:00–19:00: {{height}} m', method: 'Estimate adjusted for the spot’s coastline exposure. It is not a safety guarantee.', source: 'Forecast source:',
-    },
-    dataSources: {
-        label: 'Source', analysis: 'DiveSpot screening analysis', lidar: 'LiDAR PNOA 2024', depth: 'PlanetScope depth estimate calibrated with ICESat-2 (±2 m)', orthophoto: 'PNOA orthophoto, 25 cm', habitat: 'Balearic seabed habitat map (IDEIB)', satellite: 'PlanetScope and Sentinel-2', waveHistory: 'Open-Meteo wave history and coastline exposure', bestMonths: 'Open-Meteo wave history and Sentinel-2',
-    },
     safety: {
         promising: 'Promising',
         caution: 'Caution – check',
