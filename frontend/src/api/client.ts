@@ -1,4 +1,5 @@
 import { config } from '@/config'
+import { fetchWithSession, RefreshError } from '@/auth/session'
 
 /** A failed API call. status is null when the API could not be reached at all. */
 export class ApiError extends Error {
@@ -38,6 +39,7 @@ export async function apiGet<T>(
         const detail = typeof body?.detail === 'string' ? body.detail : response.statusText
         throw new ApiError(detail || `HTTP ${response.status}`, response.status)
     }
+    if (response.status === 204) return undefined as T
     return (await response.json()) as T
 }
 
@@ -46,6 +48,7 @@ export async function apiPost<T>(path: string, data: unknown): Promise<T> {
     try {
         response = await fetch(config.apiUrl + path, {
             method: 'POST',
+            credentials: 'include',
             headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
             body: JSON.stringify(data),
         })
@@ -58,18 +61,20 @@ export async function apiPost<T>(path: string, data: unknown): Promise<T> {
         const detail = typeof body?.detail === 'string' ? body.detail : 'Please check your information and try again.'
         throw new ApiError(detail, response.status)
     }
+    if (response.status === 204) return undefined as T
     return (await response.json()) as T
 }
 
 export async function apiAuthenticated<T>(path: string, method: 'POST' | 'PATCH', data: unknown, token: string): Promise<T> {
     let response: Response
     try {
-        response = await fetch(config.apiUrl + path, {
+        response = await fetchWithSession(path, {
             method,
-            headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
             body: JSON.stringify(data),
-        })
-    } catch {
+        }, token)
+    } catch (error) {
+        if (error instanceof RefreshError) throw new ApiError(error.message, error.status)
         throw new ApiError(`Could not reach the API at ${config.apiUrl}`, null)
     }
     if (!response.ok) {

@@ -11,4 +11,5 @@ function required(name: keyof ImportMetaEnv): string {
 
 export const config = {
     apiUrl: required('VITE_API_URL').replace(/\/+$/, ''),
+    googleClientId: import.meta.env.VITE_GOOGLE_CLIENT_ID || '',
 }

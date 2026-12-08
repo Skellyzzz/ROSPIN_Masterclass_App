@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 from app.db.base import Base
 from app.db.session import get_db
 from app.main import app
-from app.models import Favorite, Spot, User
+from app.models import AuthSession, Favorite, Spot, User
 
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
 pytestmark = pytest.mark.skipif(not TEST_DATABASE_URL, reason="TEST_DATABASE_URL (a PostGIS database) is not set")
@@ -39,7 +39,7 @@ def make_spot(spot_id: int, lon: float = 3.3, lat: float = 39.5) -> Spot:
 @pytest.fixture
 def client():
     engine = create_engine(TEST_DATABASE_URL)
-    tables = [Spot.__table__, User.__table__, Favorite.__table__]
+    tables = [Spot.__table__, User.__table__, Favorite.__table__, AuthSession.__table__]
     Base.metadata.drop_all(engine, tables=tables)
     Base.metadata.create_all(engine, tables=tables)
     with Session(engine) as session:

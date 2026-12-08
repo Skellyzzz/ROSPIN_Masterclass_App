@@ -15,6 +15,8 @@ const navigation: NavigationItem[] = [
 
 export default function AuthenticatedLayout() {
     const [open, setOpen] = useState(false)
+    const [logoutError, setLogoutError] = useState('')
+    const [logoutLoading, setLogoutLoading] = useState(false)
     const buttonRef = useRef<HTMLButtonElement>(null)
     const closeRef = useRef<HTMLButtonElement>(null)
     const drawerRef = useRef<HTMLElement>(null)
@@ -54,6 +56,15 @@ export default function AuthenticatedLayout() {
         buttonRef.current?.focus()
     }
 
+    async function signOut() {
+        if (logoutLoading) return
+        setLogoutLoading(true)
+        setLogoutError('')
+        try { await logout(); navigate('/login', { replace: true }) }
+        catch { setLogoutError('Unable to log out. Please try again.') }
+        finally { setLogoutLoading(false) }
+    }
+
     const name = user ? [user.first_name, user.last_name].filter(Boolean).join(' ') : ''
     const initials = name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0].toUpperCase()).join('')
     const linkClass = ({ isActive }: { isActive: boolean }) => `flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 font-semibold transition-colors ${isActive ? 'bg-aqua/20 text-aqua' : 'text-white/85 hover:bg-white/10 hover:text-white'}`
@@ -79,7 +90,8 @@ export default function AuthenticatedLayout() {
                 <div className="mt-auto border-t border-white/10 pt-4">
                     {user && <div className="mb-3 flex min-w-0 items-center gap-3 px-2"><span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-aqua/20 font-bold text-aqua">{initials}</span><div className="min-w-0"><p className="truncate font-semibold">{name}</p><p className="truncate text-sm text-white/75">{user.email}</p></div></div>}
                     <NavLink to="/profile" className={linkClass}><UserRound size={20} aria-hidden="true" />Profile</NavLink>
-                    <button type="button" onClick={() => { logout(); navigate('/login', { replace: true }) }} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-left font-semibold text-white/85 hover:bg-white/10 hover:text-white"><LogOut size={20} aria-hidden="true" />Logout</button>
+                    {logoutError && <p role="alert">{logoutError}</p>}
+                    <button type="button" disabled={logoutLoading} onClick={signOut} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-left font-semibold text-white/85 hover:bg-white/10 hover:text-white"><LogOut size={20} aria-hidden="true" />Logout</button>
                 </div>
             </aside>
             <main id="main-content" tabIndex={-1} className={`hero-sea min-w-0 lg:ml-72 ${location.pathname === '/map' ? 'flex h-[calc(100dvh-4rem)] min-h-0 flex-col overflow-hidden p-3 lg:h-dvh' : 'min-h-[calc(100vh-4rem)] p-4 sm:p-8 lg:min-h-screen lg:p-10'}`}><Outlet /></main>

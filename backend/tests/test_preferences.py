@@ -12,7 +12,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.db.session import get_db
 from app.main import app
-from app.models import User, UserPreferences
+from app.models import AuthSession, User, UserPreferences
 
 
 @pytest.fixture
@@ -20,6 +20,7 @@ def client():
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     event.listen(engine, "connect", lambda conn, _: conn.execute("PRAGMA foreign_keys=ON"))  # for ON DELETE CASCADE
     User.__table__.create(engine)
+    AuthSession.__table__.create(engine)
     UserPreferences.__table__.create(engine)
 
     def override_db():

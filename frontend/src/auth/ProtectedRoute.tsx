@@ -6,6 +6,6 @@ export default function ProtectedRoute() {
     const { user, loading } = useAuth()
     const location = useLocation()
 
-    if (loading) return null
+    if (loading) return <p role="status">Loading session…</p>
     return user ? <Outlet /> : <Navigate to={PAGES.login} state={{ from: location }} replace />
 }

@@ -5,6 +5,7 @@ import PublicNavbar from '@/components/layout/PublicNavbar'
 import { apiPost, ApiError } from '@/api/client'
 import { useAuth, type AuthResult } from '@/auth/AuthContext'
 import { PAGES } from '@/pages'
+import GoogleButton from '@/auth/GoogleButton'
 
 type Field = 'firstName' | 'lastName' | 'email' | 'password' | 'confirmPassword'
 
@@ -25,6 +26,26 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
         setErrors((current) => ({ ...current, [field]: undefined }))
         setMessage('')
         setSuccess(false)
+    }
+
+    function completeLogin(result: AuthResult) {
+        login(result)
+        const from = location.state?.from
+        const path: string = typeof from === 'string' ? from : typeof from?.pathname === 'string'
+            ? from.pathname + (typeof from.search === 'string' ? from.search : '') + (typeof from.hash === 'string' ? from.hash : '')
+            : ''
+        const safe = path.startsWith('/') && !path.startsWith('//') && !path.includes('\\')
+            && !Array.from(path).some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)
+        navigate(safe ? path : '/dashboard', { replace: true })
+    }
+
+    async function googleLogin(credential: string) {
+        if (loading || !credential) return
+        setLoading(true)
+        setMessage('')
+        try { completeLogin(await apiPost<AuthResult>('/api/auth/google', { credential })) }
+        catch (error) { setMessage(error instanceof ApiError ? error.message : 'Something went wrong. Please try again.') }
+        finally { setLoading(false) }
     }
 
     async function submit(event: FormEvent<HTMLFormElement>) {
@@ -50,14 +71,7 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
                 ? { first_name: values.firstName.trim(), last_name: values.lastName.trim(), email: values.email.trim(), password: values.password }
                 : { email: values.email.trim(), password: values.password }
             const result = await apiPost<AuthResult>(signup ? '/api/auth/register' : '/api/auth/login', data)
-            login(result)
-            const from = location.state?.from
-            const path: string = typeof from === 'string' ? from : typeof from?.pathname === 'string'
-                ? from.pathname + (typeof from.search === 'string' ? from.search : '') + (typeof from.hash === 'string' ? from.hash : '')
-                : ''
-            const safe = path.startsWith('/') && !path.startsWith('//') && !path.includes('\\')
-                && !Array.from(path).some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)
-            navigate(safe ? path : '/dashboard', { replace: true })
+            completeLogin(result)
         } catch (error) {
             setMessage(error instanceof ApiError ? error.message : 'Something went wrong. Please try again.')
         } finally {
@@ -110,6 +124,8 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
                             {loading ? 'Please wait…' : signup ? 'Create account' : 'Sign in'}
                         </button>
                     </form>
+                    {!signup && <Link to="/forgot-password" className="mt-4 inline-block text-aqua underline">Forgot password?</Link>}
+                    <GoogleButton onCredential={googleLogin} />
                     <p className="mt-6 text-center text-white/75">
                         {signup ? 'Already have an account? ' : 'Don’t have an account? '}
                         <Link to={signup ? PAGES.login : PAGES.signup} state={location.state} className="font-semibold text-aqua underline underline-offset-4">

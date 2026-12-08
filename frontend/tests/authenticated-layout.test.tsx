@@ -4,6 +4,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../src/App'
+import { clearSession } from '../src/auth/session'
 import type { SpotFeature } from '../src/api/types'
 import '../src/i18n'
 
@@ -17,10 +18,11 @@ const user = { id: 1, first_name: 'Ada', last_name: 'Lovelace', email: 'ada@exam
 const token = 'test-access-token'
 const routes = ['/dashboard', '/map', '/favourites', '/preferences']
 const spot = { type: 'Feature', id: 1, geometry: { type: 'Point', coordinates: [3.1, 39.1] }, properties: { id: 1, safety: 'promising', difficulty: 1, height_m: 3 } }
+let hasCookie = false
 
 function renderApp(path: string, authenticated = true) {
   window.history.replaceState({}, '', path)
-  if (authenticated) sessionStorage.setItem('access_token', token)
+  hasCookie = authenticated
   render(<App />)
 }
 
@@ -33,6 +35,8 @@ beforeEach(() => {
     if (url.pathname === '/api/auth/login' && init?.method === 'POST') {
       return Response.json({ user, token, token_type: 'bearer' })
     }
+    if (url.pathname === '/api/auth/refresh') return hasCookie ? Response.json({ user, token, token_type: 'bearer' }) : new Response(null, { status: 401 })
+    if (url.pathname === '/api/auth/logout') return new Response(null, { status: 204 })
     if (url.pathname === '/api/auth/me') {
       const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined))
       return headers.get('Authorization') === `Bearer ${token}`
@@ -46,6 +50,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  clearSession()
   vi.unstubAllGlobals()
   sessionStorage.clear()
   localStorage.clear()
@@ -141,7 +146,7 @@ describe('authenticated layout', () => {
   it('redirects to the dashboard after a successful login', async () => {
     const interaction = userEvent.setup()
     renderApp('/login', false)
-    await interaction.type(screen.getByLabelText('Email'), user.email)
+    await interaction.type(await screen.findByLabelText('Email'), user.email)
     await interaction.type(screen.getByLabelText('Password'), 'password123')
     await interaction.click(screen.getByRole('button', { name: 'Sign in' }))
     await waitFor(() => expect(window.location.pathname).toBe('/dashboard'))

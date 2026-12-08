@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { config } from '@/config'
+import { isCurrentSessionToken, logoutSession, refreshSession, RefreshError, saveSession, subscribeSession } from '@/auth/session'
 
 export type AuthUser = {
     id: number
@@ -9,76 +9,71 @@ export type AuthUser = {
     created_at?: string
 }
 
-export type AuthResult = { user: AuthUser; token: string }
+export type AuthResult = { user: AuthUser; token: string; token_type?: string }
 
 type AuthContextValue = {
     user: AuthUser | null
     loading: boolean
     login: (result: AuthResult) => void
-    logout: () => void
+    logout: () => Promise<void>
     updateUser: (user: AuthUser, token: string) => void
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
-const tokenKey = 'access_token'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
     const [user, setUser] = useState<AuthUser | null>(null)
     const [loading, setLoading] = useState(true)
+    const [restoreError, setRestoreError] = useState(false)
+    const [attempt, setAttempt] = useState(0)
     const revision = useRef(0)
 
     useEffect(() => {
-        const token = sessionStorage.getItem(tokenKey)
-        if (!token) {
+        return subscribeSession((result) => {
+            revision.current++
+            setUser(result?.user ?? null)
+            setRestoreError(false)
             setLoading(false)
-            return
-        }
+        })
+    }, [])
 
-        const controller = new AbortController()
+    useEffect(() => {
+        sessionStorage.removeItem('access_token')
+        sessionStorage.removeItem('refresh_token')
+        localStorage.removeItem('access_token')
+        localStorage.removeItem('refresh_token')
+        let active = true
         const current = revision.current
         async function restore() {
             try {
-                const response = await fetch(config.apiUrl + '/api/auth/me', {
-                    headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
-                    signal: controller.signal,
-                })
-                if (!response.ok) throw new Error('Unable to restore session')
-                const restored = await response.json() as AuthUser
-                if (!controller.signal.aborted && revision.current === current) setUser(restored)
-            } catch {
-                if (!controller.signal.aborted && revision.current === current) {
-                    sessionStorage.removeItem(tokenKey)
-                    setUser(null)
-                }
+                await refreshSession()
+            } catch (error) {
+                if (active && revision.current === current && !(error instanceof RefreshError && error.status === 401)) setRestoreError(true)
             } finally {
-                if (!controller.signal.aborted && revision.current === current) setLoading(false)
+                if (active && revision.current === current) setLoading(false)
             }
         }
         void restore()
-        return () => controller.abort()
-    }, [])
+        return () => { active = false }
+    }, [attempt])
 
     function login(result: AuthResult) {
-        revision.current++
-        sessionStorage.setItem(tokenKey, result.token)
-        setUser(result.user)
-        setLoading(false)
+        saveSession(result)
     }
 
     function logout() {
-        revision.current++
-        sessionStorage.removeItem(tokenKey)
-        setUser(null)
-        setLoading(false)
+        return logoutSession()
     }
 
     function updateUser(updated: AuthUser, token: string) {
-        if (sessionStorage.getItem(tokenKey) !== token) return
+        if (!isCurrentSessionToken(token)) return
         revision.current++
         setUser(updated)
     }
 
-    return <AuthContext.Provider value={{ user, loading, login, logout, updateUser }}>{children}</AuthContext.Provider>
+    return <AuthContext.Provider value={{ user, loading, login, logout, updateUser }}>
+        {restoreError ? <main className="p-6"><p role="alert">Unable to restore your session. Please try again.</p><button type="button" onClick={() => { setRestoreError(false); setLoading(true); setAttempt((value) => value + 1) }}>Retry</button></main> : children}
+    </AuthContext.Provider>
 }
 
 export function useAuth() {

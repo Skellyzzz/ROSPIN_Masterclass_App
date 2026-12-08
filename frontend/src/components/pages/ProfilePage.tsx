@@ -3,7 +3,8 @@ import { Eye, EyeOff, LogOut, ShieldCheck, UserRound } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { apiAuthenticated } from '@/api/client'
-import { useAuth, type AuthUser } from '@/auth/AuthContext'
+import { useAuth, type AuthResult, type AuthUser } from '@/auth/AuthContext'
+import { getAccessToken, isCurrentSessionToken, saveSession } from '@/auth/session'
 import { PAGES } from '@/pages'
 
 type Field = 'firstName' | 'lastName' | 'currentPassword' | 'newPassword' | 'confirmPassword'
@@ -25,6 +26,17 @@ export default function ProfilePage() {
     const [passwordSuccess, setPasswordSuccess] = useState(false)
     const [profileLoading, setProfileLoading] = useState(false)
     const [passwordLoading, setPasswordLoading] = useState(false)
+    const [logoutError, setLogoutError] = useState('')
+    const [logoutLoading, setLogoutLoading] = useState(false)
+
+    async function signOut() {
+        if (logoutLoading) return
+        setLogoutLoading(true)
+        setLogoutError('')
+        try { await logout(); navigate(PAGES.login, { replace: true }) }
+        catch { setLogoutError('Unable to log out. Please try again.') }
+        finally { setLogoutLoading(false) }
+    }
 
     function update(field: Field, value: string) {
         setValues((current) => ({ ...current, [field]: value }))
@@ -43,7 +55,7 @@ export default function ProfilePage() {
         }
         setErrors((current) => ({ ...current, firstName: next.firstName, lastName: next.lastName }))
         if (Object.keys(next).length) return
-        const token = sessionStorage.getItem('access_token')
+        const token = getAccessToken()
         if (!token) { setProfileMessage(t('profile.expired')); return }
         setProfileLoading(true)
         try {
@@ -70,11 +82,13 @@ export default function ProfilePage() {
         else if (values.confirmPassword !== values.newPassword) next.confirmPassword = t('profile.mismatch')
         setErrors((current) => ({ ...current, currentPassword: next.currentPassword, newPassword: next.newPassword, confirmPassword: next.confirmPassword }))
         if (Object.keys(next).length) return
-        const token = sessionStorage.getItem('access_token')
+        const token = getAccessToken()
         if (!token) { setPasswordMessage(t('profile.expired')); return }
         setPasswordLoading(true)
         try {
-            await apiAuthenticated('/api/auth/change-password', 'POST', { current_password: values.currentPassword, new_password: values.newPassword }, token)
+            const result = await apiAuthenticated<AuthResult>('/api/auth/change-password', 'POST', { current_password: values.currentPassword, new_password: values.newPassword }, token)
+            if (!isCurrentSessionToken(token)) return
+            saveSession(result, true)
             setValues((current) => ({ ...current, currentPassword: '', newPassword: '', confirmPassword: '' }))
             setPasswordSuccess(true)
             setPasswordMessage(t('profile.passwordChanged'))
@@ -140,7 +154,8 @@ export default function ProfilePage() {
                 </form>
                 <section aria-labelledby="logout-heading" className={`${cardClass} flex flex-wrap items-center justify-between gap-4`}>
                     <h2 id="logout-heading" className="font-display text-xl font-bold">{t('profile.logout')}</h2>
-                    <button type="button" className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/30 px-5 py-3 font-semibold text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aqua sm:w-auto" onClick={() => { logout(); navigate(PAGES.login, { replace: true }) }}><LogOut size={18} aria-hidden="true" />{t('profile.logout')}</button>
+                    {logoutError && <p role="alert">{logoutError}</p>}
+                    <button type="button" disabled={logoutLoading} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/30 px-5 py-3 font-semibold text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aqua sm:w-auto" onClick={signOut}><LogOut size={18} aria-hidden="true" />{t('profile.logout')}</button>
                 </section>
             </div>
         </div>

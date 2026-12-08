@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import App from '../src/App'
+import { clearSession, getAccessToken } from '../src/auth/session'
 import '../src/i18n'
 
 const user = { id: 1, first_name: 'Ada', last_name: 'Lovelace', email: 'ada@example.com' }
@@ -13,17 +14,24 @@ beforeEach(() => {
     sessionStorage.clear()
     window.history.replaceState({}, '', '/profile')
 })
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); sessionStorage.clear() })
+afterEach(() => { cleanup(); clearSession(); vi.unstubAllGlobals(); sessionStorage.clear() })
 
 function setup(handler: (path: string, init?: RequestInit) => Response) {
-    sessionStorage.setItem('access_token', token)
-    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => handler(new URL(input.toString()).pathname, init))
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const path = new URL(input.toString()).pathname
+        if (path === '/api/auth/refresh') {
+            const response = handler('/api/auth/me')
+            return Response.json({ user: await response.json(), token, token_type: 'bearer' })
+        }
+        return handler(path, init)
+    })
     vi.stubGlobal('fetch', fetchMock)
     render(<App />)
     return fetchMock
 }
 
 it('protects the profile route', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 401 })))
     render(<App />)
     await waitFor(() => expect(window.location.pathname).toBe('/login'))
 })
@@ -71,7 +79,7 @@ it('validates and changes the password, retaining fields on failure and clearing
     let fail = true
     const fetchMock = setup((_path, init) => {
         if (init?.method !== 'POST') return Response.json(user)
-        return fail ? Response.json({ detail: 'Incorrect password' }, { status: 400 }) : new Response(null, { status: 204 })
+        return fail ? Response.json({ detail: 'Incorrect password' }, { status: 400 }) : Response.json({ user, token: 'new-token' })
     })
     const interaction = userEvent.setup()
     await screen.findByLabelText('Current password')
@@ -101,6 +109,7 @@ it('validates and changes the password, retaining fields on failure and clearing
     fail = false
     await interaction.click(button)
     expect(await screen.findByText('Password changed.')).toBeVisible()
+    expect(getAccessToken()).toBe('new-token')
     expect(screen.getByLabelText('Current password')).toHaveValue('')
     expect(screen.getByLabelText('New password')).toHaveValue('')
     expect(screen.getByLabelText('Confirm new password')).toHaveValue('')
@@ -126,6 +135,15 @@ it('shows profile header, placeholders, and logs out', async () => {
     await interaction.click(screen.getByRole('button', { name: 'Log out' }))
     expect(window.location.pathname).toBe('/login')
     expect(sessionStorage.getItem('access_token')).toBeNull()
+})
+
+it('shows logout failure and keeps the user signed in', async () => {
+    setup((path) => path === '/api/auth/logout' ? new Response(null, { status: 403 }) : Response.json(user))
+    const interaction = userEvent.setup()
+    await screen.findByLabelText('First name')
+    await interaction.click(screen.getByRole('button', { name: 'Log out' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Unable to log out')
+    expect(window.location.pathname).toBe('/profile')
 })
 
 it('provides independent password visibility toggles and field errors', async () => {

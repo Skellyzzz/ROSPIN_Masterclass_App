@@ -1,20 +1,22 @@
 from datetime import datetime, timedelta, timezone
+import hashlib
+import secrets
 from typing import Annotated
 
 import jwt
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.security import DUMMY_HASH, create_access_token, password_hash
 from app.db.session import get_db
-from app.models import LoginFailure, User
+from app.models import AuthSession, LoginFailure, User
 from app.schemas.auth import AccountDeletion, AuthResponse, Credentials, PasswordChange, ProfileUpdate, Registration, UserResponse
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -61,6 +63,13 @@ def current_user(
     # A token from before the last password change is refused.
     if user is None or payload["ver"] != user.token_version:
         raise unauthorized()
+    if "sid" in payload:
+        sid = payload["sid"]
+        if not isinstance(sid, str):
+            raise unauthorized()
+        session = db.get(AuthSession, sid)
+        if session is None or session.user_id != user.id or session.token_version != user.token_version or session.expires_at <= utc_now():
+            raise unauthorized()
     return user
 
 
@@ -73,6 +82,32 @@ FAILURE_WINDOW = timedelta(minutes=15)
 
 def utc_now() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def session_response(user: User, session: AuthSession, refresh_token: str, response: Response) -> AuthResponse:
+    expiry = session.expires_at.replace(tzinfo=timezone.utc)
+    response.set_cookie("refresh_token", refresh_token, max_age=max(0, int((session.expires_at - utc_now()).total_seconds())),
+                        httponly=True, secure=settings.refresh_cookie_secure, samesite=settings.refresh_cookie_samesite,
+                        path="/api/auth")
+    return AuthResponse(user=UserResponse.model_validate(user), token=create_access_token(user, session.id, expiry))
+
+
+def new_session(db: Session, user: User, response: Response, expires_at: datetime | None = None) -> AuthResponse:
+    refresh_token = secrets.token_urlsafe(32)
+    session = AuthSession(id=secrets.token_urlsafe(32), user_id=user.id, token_hash=token_hash(refresh_token),
+                          token_version=user.token_version, expires_at=expires_at or utc_now() + timedelta(hours=8))
+    db.add(session)
+    db.commit()
+    return session_response(user, session, refresh_token, response)
+
+
+def validate_origin(request: Request) -> None:
+    if request.headers.get("origin") not in settings.cors_origins:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Invalid origin")
 
 
 def client_ip(request: Request) -> str:
@@ -97,7 +132,7 @@ def record_failure(db: Session, email: str, ip: str) -> None:
 
 
 @router.post("/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
-def register(data: Registration, db: Annotated[Session, Depends(get_db)]) -> AuthResponse:
+def register(data: Registration, response: Response, db: Annotated[Session, Depends(get_db)]) -> AuthResponse:
     user = User(first_name=data.first_name, last_name=data.last_name, email=data.email,
                 password_hash=password_hash.hash(data.password))
     db.add(user)
@@ -109,11 +144,11 @@ def register(data: Registration, db: Annotated[Session, Depends(get_db)]) -> Aut
             raise HTTPException(status.HTTP_409_CONFLICT, "Email already registered")
         raise
     db.refresh(user)
-    return AuthResponse(user=UserResponse.model_validate(user), token=create_access_token(user))
+    return new_session(db, user, response)
 
 
 @router.post("/login", response_model=AuthResponse)
-def login(data: Credentials, request: Request, db: Annotated[Session, Depends(get_db)]) -> AuthResponse:
+def login(data: Credentials, request: Request, response: Response, db: Annotated[Session, Depends(get_db)]) -> AuthResponse:
     ip = client_ip(request)
     if too_many_failures(db, data.email, ip):
         raise HTTPException(
@@ -127,7 +162,41 @@ def login(data: Credentials, request: Request, db: Annotated[Session, Depends(ge
         raise unauthorized("Invalid email or password")
     db.execute(delete(LoginFailure).where(LoginFailure.email == data.email))  # a success clears the count
     db.commit()
-    return AuthResponse(user=UserResponse.model_validate(user), token=create_access_token(user))
+    return new_session(db, user, response)
+
+
+@password_router.post("/refresh", response_model=AuthResponse)
+def refresh(request: Request, response: Response, db: Annotated[Session, Depends(get_db)]) -> AuthResponse:
+    validate_origin(request)
+    token = request.cookies.get("refresh_token")
+    if not token or len(token) > 512:
+        raise unauthorized("Invalid refresh token")
+    old_hash = token_hash(token)
+    new_token = secrets.token_urlsafe(32)
+    now = utc_now()
+    result = db.execute(
+        update(AuthSession).where(AuthSession.token_hash == old_hash, AuthSession.expires_at > now,
+                                  AuthSession.user_id.in_(select(User.id).where(User.token_version == AuthSession.token_version)))
+        .values(token_hash=token_hash(new_token)).returning(AuthSession.id)
+    ).scalar_one_or_none()
+    if result is None:
+        db.rollback()
+        raise unauthorized("Invalid refresh token")
+    session = db.get(AuthSession, result)
+    user = db.get(User, session.user_id)
+    db.commit()
+    return session_response(user, session, new_token, response)
+
+
+@password_router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout(request: Request, response: Response, db: Annotated[Session, Depends(get_db)]) -> None:
+    validate_origin(request)
+    token = request.cookies.get("refresh_token")
+    if token and len(token) <= 512:
+        db.execute(delete(AuthSession).where(AuthSession.token_hash == token_hash(token)))
+    db.commit()
+    response.delete_cookie("refresh_token", path="/api/auth", secure=settings.refresh_cookie_secure,
+                           httponly=True, samesite=settings.refresh_cookie_samesite)
 
 
 @router.get("/me", response_model=UserResponse)
@@ -145,15 +214,18 @@ def update_me(data: ProfileUpdate, user: Annotated[User, Depends(current_user)],
 
 
 @password_router.post("/change-password", response_model=AuthResponse)
-def change_password(data: PasswordChange, user: Annotated[User, Depends(current_user)], db: Annotated[Session, Depends(get_db)]) -> AuthResponse:
+def change_password(data: PasswordChange, response: Response, user: Annotated[User, Depends(current_user)], db: Annotated[Session, Depends(get_db)], credentials: Annotated[HTTPAuthorizationCredentials, Depends(bearer)]) -> AuthResponse:
     """Signs out every other session: their tokens stop working. The response carries a new token for this one."""
     if not password_hash.verify(data.current_password, user.password_hash):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid credentials")
+    payload = jwt.decode(credentials.credentials, settings.jwt_secret.get_secret_value(), algorithms=["HS256"])
+    session = db.get(AuthSession, payload["sid"]) if "sid" in payload else None
+    expires_at = session.expires_at if session else datetime.fromtimestamp(payload["exp"], timezone.utc).replace(tzinfo=None)
     user.password_hash = password_hash.hash(data.new_password)
     user.token_version += 1
     db.commit()
     db.refresh(user)
-    return AuthResponse(user=UserResponse.model_validate(user), token=create_access_token(user))
+    return new_session(db, user, response, expires_at)
 
 
 @password_router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)

@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import LandingPage from '@/components/pages/LandingPage'
 import LoginPage from '@/components/pages/LoginPage'
 import SignUpPage from '@/components/pages/SignUpPage'
+import AccountActionPage from '@/components/pages/AccountActionPage'
 import DevSpotsPage from '@/components/pages/DevSpotsPage'
 import MapExplorerPage from '@/components/pages/MapExplorerPage'
 import SpotDetailPage from '@/components/pages/SpotDetailPage'
@@ -18,7 +19,7 @@ import { PAGES } from '@/pages'
 
 function Home() {
   const { user, loading } = useAuth()
-  if (loading) return null
+  if (loading) return <p role="status">Loading session…</p>
   return user ? <Navigate to="/dashboard" replace /> : <LandingPage />
 }
 
@@ -28,6 +29,9 @@ export default function App() {
         <AuthProvider>
         <Routes>
           <Route path={PAGES.home} element={<Home />} />
+          <Route path="/forgot-password" element={<AccountActionPage action="forgot" />} />
+          <Route path="/reset-password" element={<AccountActionPage action="reset" />} />
+          <Route path="/verify-email" element={<AccountActionPage action="verify" />} />
           <Route element={<GuestRoute />}>
           <Route path={PAGES.login} element={<LoginPage />} />
           <Route path={PAGES.signup} element={<SignUpPage />} />

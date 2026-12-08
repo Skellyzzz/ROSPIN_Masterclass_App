@@ -8,7 +8,7 @@ os.environ["JWT_SECRET"] = "test-secret-not-for-production-1234567890"
 import jwt
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, select, update
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
@@ -16,13 +16,14 @@ from app.core.config import settings
 from app.core.security import password_hash
 from app.db.session import get_db
 from app.main import app
-from app.models import LoginFailure, User
+from app.models import AuthSession, LoginFailure, User
 
 
 @pytest.fixture
 def client():
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     User.__table__.create(engine)
+    AuthSession.__table__.create(engine)
     LoginFailure.__table__.create(engine)
 
     def override_db():
@@ -43,6 +44,9 @@ def test_registration_duplicate_and_login(client):
     assert response.status_code == 201
     body = response.json()
     assert set(body) == {"user", "token", "token_type"}
+    assert "HttpOnly" in response.headers["set-cookie"]
+    assert "Secure" in response.headers["set-cookie"]
+    assert "Path=/api/auth" in response.headers["set-cookie"]
     assert body["user"]["email"] == "ana@example.com"
     assert body["user"]["first_name"] == "Ana"
     assert body["token_type"] == "bearer"
@@ -126,3 +130,54 @@ def test_change_password(client):
         user = session.scalar(select(User))
         assert user.password_hash != payload["new_password"]
         assert password_hash.verify(payload["new_password"], user.password_hash)
+
+
+def test_refresh_rotation_logout_and_expiry(client):
+    http, engine = client
+    response = http.post("/api/auth/register", json={"first_name": "Ana", "last_name": "Pop", "email": "ana@example.com", "password": "password123"})
+    old_refresh = response.cookies["refresh_token"]
+    origin = {"Origin": "http://localhost:5173"}
+    with Session(engine) as session:
+        stored = session.scalar(select(AuthSession))
+        assert stored.token_hash != old_refresh
+        expiry = stored.expires_at
+        assert timedelta(hours=7, minutes=59) < expiry - datetime.now(timezone.utc).replace(tzinfo=None) <= timedelta(hours=8)
+    assert http.post("/api/auth/refresh", headers=origin).status_code == 401  # Secure cookies are not sent over HTTP
+    rotated = http.post("https://testserver/api/auth/refresh", headers=origin)
+    assert rotated.status_code == 200
+    new = rotated.json()
+    new_refresh = rotated.cookies["refresh_token"]
+    assert new_refresh != old_refresh
+    assert set(new) == {"user", "token", "token_type"}
+    assert http.post("https://testserver/api/auth/refresh", headers={**origin, "Cookie": f"refresh_token={old_refresh}"}).status_code == 401
+    with Session(engine) as session:
+        assert session.scalar(select(AuthSession)).expires_at == expiry
+    assert http.post("https://testserver/api/auth/logout", headers=origin).status_code == 204
+    assert http.get("/api/auth/me", headers={"Authorization": f"Bearer {new['token']}"}).status_code == 401
+    assert http.post("https://testserver/api/auth/refresh", headers={**origin, "Cookie": f"refresh_token={new_refresh}"}).status_code == 401
+
+
+def test_refresh_expiry_and_password_change_revocation(client):
+    http, engine = client
+    response = http.post("/api/auth/register", json={"first_name": "Ana", "last_name": "Pop", "email": "ana@example.com", "password": "password123"})
+    body = response.json()
+    old_refresh = response.cookies["refresh_token"]
+    headers = {"Authorization": f"Bearer {body['token']}"}
+    response = http.post("/api/auth/change-password", headers=headers, json={"current_password": "password123", "new_password": "newpassword123"})
+    changed = response.json()
+    origin = {"Origin": "http://localhost:5173"}
+    assert http.post("https://testserver/api/auth/refresh", headers={**origin, "Cookie": f"refresh_token={old_refresh}"}).status_code == 401
+    with Session(engine) as session:
+        session.execute(update(AuthSession).values(expires_at=datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(seconds=1)))
+        session.commit()
+    assert http.post("https://testserver/api/auth/refresh", headers=origin).status_code == 401
+    assert http.get("/api/auth/me", headers={"Authorization": f"Bearer {changed['token']}"}).status_code == 401
+
+
+def test_cookie_endpoints_require_allowed_origin(client):
+    http, _ = client
+    http.post("https://testserver/api/auth/register", json={"first_name": "Ana", "last_name": "Pop", "email": "ana@example.com", "password": "password123"})
+    for path in ("refresh", "logout"):
+        for headers in ({}, {"Origin": "https://evil.example"}, {"Origin": "null"}):
+            assert http.post(f"https://testserver/api/auth/{path}", headers=headers).status_code == 403
+    assert http.post("https://testserver/api/auth/refresh", headers={"Origin": "http://localhost:5173"}).status_code == 200
