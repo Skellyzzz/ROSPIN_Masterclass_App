@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 
-from app.api import auth, favorites, health, spots
+from app.api import auth, favorites, health, preferences, spots
 from app.core.config import settings
 
 app = FastAPI(title=settings.app_name)
@@ -19,6 +19,7 @@ app.include_router(health.router, prefix="/api")
 app.include_router(spots.router, prefix="/api")
 app.include_router(auth.router, prefix="/api")
 app.include_router(favorites.router, prefix="/api")
+app.include_router(preferences.router, prefix="/api")
 
 
 @app.get("/", include_in_schema=False)
