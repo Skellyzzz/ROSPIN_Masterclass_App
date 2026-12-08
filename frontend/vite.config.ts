@@ -1,4 +1,4 @@
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, type Plugin } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { copyFileSync, cpSync, mkdirSync } from 'node:fs'
@@ -47,9 +47,15 @@ function gisPrototype(): Plugin {
   }
 }
 
+
 export default defineConfig({
   plugins: [react(), tailwindcss(), pageCopies(), gisPrototype()],
   resolve: {
     alias: { '@': path.resolve(import.meta.dirname, './src') },
+  },
+  test: {
+    env: {
+      VITE_API_URL: 'http://localhost:8000',
+    },
   },
 })

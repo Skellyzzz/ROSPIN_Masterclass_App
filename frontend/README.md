@@ -1,156 +1,58 @@
 # Dive Spot Finder – Frontend
 
-Web client for **Dive Spot Finder**, a platform for discovering cliff jumping spots, monitoring marine water quality and detecting potential oil spills.
+Web client for discovering and exploring cliff jumping spots.
 
 Built with **React**, **TypeScript**, **Vite** and **Tailwind CSS**.
 
-## Tech Stack
+## Architecture and capabilities
 
-| Tool | Purpose |
-|---|---|
-| [React](https://react.dev/) | UI library |
-| [TypeScript](https://www.typescriptlang.org/) | Static typing |
-| [Vite](https://vite.dev/) | Dev server and build tool |
-| [Tailwind CSS v4](https://tailwindcss.com/) | Utility-first styling (via `@tailwindcss/vite`) |
+React Router provides public landing and authentication pages and protected dashboard, map, spot detail and profile routes. Authentication uses a session-storage bearer token and restores the user through the API. The dashboard and Leaflet map consume spot data from the backend; the detail page embeds the experimental GIS 3D viewer. Favourites and preferences are placeholders.
 
-## Prerequisites
+The stack includes React, React Router, TypeScript, Vite, Tailwind CSS, Leaflet, i18next and Lucide. Vitest and Testing Library cover frontend behavior. Spot ratings and depths are estimates, not safety guarantees: verify conditions, depth, hazards and exit on site.
 
-- [Node.js](https://nodejs.org/) 20.19+ or 22+
-- npm (bundled with Node.js)
-- Git
+## Prerequisites and setup
 
-## Getting Started
+Install Node.js and npm; locked dependencies include the engine range `^20.19.0 || ^22.13.0 || >=23.5.0`. Check `package-lock.json` for the installed dependencies' requirements. The FastAPI backend and database are needed for authentication and spot data; see the [root setup guide](../README.md). The sibling `gis/outputs/webapp` directory is required for the prototype assets.
 
-1. **Clone the repository and open the frontend folder**
+From `frontend`, copy the example only if `.env` does not already exist:
 
-   ```bash
-   git clone <repository-url>
-   cd <repository>/frontend
-   ```
-
-2. **Install dependencies**
-
-   ```bash
-   npm install
-   ```
-
-3. **Configure environment variables**
-
-   ```bash
-   cp .env.example .env
-   ```
-
-   Then edit `.env` if your backend runs on a different address.
-
-4. **Start the development server**
-
-   ```bash
-   npm run dev
-   ```
-
-   The app is available at <http://localhost:5173>.
-
-## Available Scripts
-
-| Command | Description |
-|---|---|
-| `npm run dev` | Start the development server with hot reload |
-| `npm run build` | Type-check and create a production build in `dist/` |
-| `npm run preview` | Preview the production build locally |
-| `npm run lint` | Run ESLint |
-
-## Environment Variables
-
-Environment variables are loaded by Vite from the `.env` file. Only variables prefixed with `VITE_` are exposed to the browser.
-
-| Variable | Description | Default |
-|---|---|---|
-| `VITE_API_URL` | Base URL of the FastAPI backend | `http://localhost:8000` |
-
-- `.env.example` is committed and documents the required variables.
-- `.env` is local only and must **never** be committed.
-- Do not store secrets in frontend variables: they are visible to anyone using the app.
-
-Variables are accessed through a single typed module:
-
-```ts
-import { env } from '@/config/env'
-
-console.log(env.apiUrl)
+```powershell
+Copy-Item .env.example .env
+npm install
+npm run dev
 ```
 
-## Project Structure
+Open <http://localhost:5173>. `VITE_API_URL` in `frontend/.env` is required; the example uses `http://localhost:8000`, but there is no application fallback. Restart Vite after changing it. Values exposed through `VITE_` are visible to the browser and must not contain secrets. `src/config.ts` reads the configuration.
 
-```
+## Commands
+
+Run these from `frontend`:
+
+| Command | Purpose |
+|---|---|
+| `npm run dev` | Start Vite's development server. |
+| `npm test` | Run Vitest tests. |
+| `npm run build` | Type-check and build to `dist/`. |
+| `npm run lint` | Run Oxlint. |
+| `npm run preview` | Preview a production build locally. |
+
+## Source layout
+
+```text
 frontend/
-├── public/               # Static assets served as-is
 ├── src/
-│   ├── assets/           # Images, icons, fonts
-│   ├── components/
-│   │   ├── ui/           # Reusable UI elements (buttons, inputs, cards)
-│   │   └── layout/       # Navbar, sidebar, footer
-│   ├── config/           # App configuration and env access
-│   ├── context/          # React context providers (e.g. authentication)
-│   ├── hooks/            # Custom React hooks
-│   ├── pages/            # Page-level components (Landing, Login, Dashboard...)
-│   ├── routes/           # Route definitions and protected routes
-│   ├── services/         # API calls to the backend
-│   ├── types/            # Shared TypeScript types (Spot, WaterObservation...)
-│   ├── utils/            # Helper functions
-│   ├── App.tsx           # Root component
-│   ├── index.css         # Tailwind entry point
-│   └── main.tsx          # Application entry point
-├── .env.example          # Environment variable template
-├── index.html
+│   ├── api/                 # API clients and types
+│   ├── auth/                # Authentication context and route guards
+│   ├── components/          # Pages, layout, map and UI components
+│   ├── i18n/                # Translations
+│   ├── services/            # Dashboard data service
+│   ├── types/               # Shared types
+│   ├── App.tsx              # Routes
+│   ├── config.ts            # Environment configuration
+│   └── main.tsx             # Entry point
+├── tests/
 ├── package.json
-├── tsconfig.json
-├── tsconfig.app.json
-├── tsconfig.node.json
 └── vite.config.ts
 ```
 
-## Path Alias
-
-The `@` alias points to the `src/` directory, so you can avoid long relative imports:
-
-```ts
-import { env } from '@/config/env'
-import Navbar from '@/components/layout/Navbar'
-```
-
-It is configured in both `vite.config.ts` (for bundling) and `tsconfig.app.json` (for TypeScript and the editor).
-
-## Tailwind CSS
-
-Tailwind v4 is integrated through the Vite plugin. There is no `tailwind.config.js` or `postcss.config.js`. The only setup needed is this line in `src/index.css`:
-
-```css
-@import "tailwindcss";
-```
-
-Use utility classes directly in JSX:
-
-```tsx
-<h1 className="text-4xl font-bold text-sky-900">Dive Spot Finder</h1>
-```
-
-## Verifying the Setup
-
-After `npm run dev`, the home page should show:
-
-- A blue background with white text (Tailwind is working)
-- The line `API: http://localhost:8000` (environment variables are working)
-
-Also run `npm run build`: it should finish without TypeScript errors.
-
-## Troubleshooting
-
-- **Tailwind styles are not applied:** make sure `tailwindcss()` is listed in the `plugins` array in `vite.config.ts` and that `src/index.css` contains `@import "tailwindcss";` and is imported in `main.tsx`.
-- **`@/...` imports are underlined in the editor:** check the `paths` setting in `tsconfig.app.json` and restart the TypeScript server.
-- **`import.meta.env.VITE_API_URL` is `undefined`:** confirm that `.env` exists, the variable starts with `VITE_`, and restart the dev server after editing `.env`.
-
-## Conventions
-
-- Components use PascalCase file names (`Navbar.tsx`); hooks start with `use` (`useAuth.ts`).
-- Keep API calls in `services/`, not inside components.
-- Define shared data shapes in `types/`.
+The `@` alias points to `src/`. Vite serves the sibling GIS prototype during development and copies its assets into the production build. Static hosting must serve those assets and handle application routes; actual hosting behavior depends on the provider. The 3D view requires WebGL and external resources. See the [GIS guide](../gis/README.md) for data sources and limitations.

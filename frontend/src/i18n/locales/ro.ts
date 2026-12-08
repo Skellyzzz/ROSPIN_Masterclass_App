@@ -20,6 +20,12 @@ const ro: Messages = {
         expired: 'Sesiunea a expirat. Autentifică-te din nou.', failed: 'A apărut o eroare. Încearcă din nou.',
         favourites: 'Favorite', preferences: 'Preferințe', comingSoon: 'În curând.', logout: 'Deconectare', created: 'Membru din {{date}}',
     },
+    dashboard: {
+        overview: 'Prezentare generală', welcomeBack: 'Bine ai revenit, {{name}}', welcome: 'Bine ai venit la DiveSpot',
+        subtitle: 'Explorează locuri pentru sărituri.', statistics: 'Statistici', totalSpots: 'Locuri pentru sărituri',
+        locations: 'Locuri pentru sărituri de pe stânci', viewAll: 'Vezi toate', loading: 'Se încarcă...', error: 'Datele nu au putut fi încărcate.',
+        retry: 'Reîncearcă', empty: 'Nu există date disponibile.', spot: 'Locul {{id}}', difficulty: 'Dificultate {{difficulty}}',
+    },
     map: {
         title: 'Explorator hartă',
         warning: 'Informațiile despre siguranță și adâncime sunt aproximative. Verifică întotdeauna condițiile la fața locului; niciun loc nu este garantat sigur.',

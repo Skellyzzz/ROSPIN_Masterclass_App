@@ -21,6 +21,12 @@ const en = {
         expired: 'Your session has expired. Please sign in again.', failed: 'Something went wrong. Please try again.',
         favourites: 'Favourites', preferences: 'Preferences', comingSoon: 'Coming soon.', logout: 'Log out', created: 'Member since {{date}}',
     },
+    dashboard: {
+        overview: 'Your overview', welcomeBack: 'Welcome back, {{name}}', welcome: 'Welcome to DiveSpot',
+        subtitle: 'Explore cliff jumping locations.', statistics: 'Summary statistics', totalSpots: 'Cliff jumping spots',
+        locations: 'Cliff jumping locations', viewAll: 'View all', loading: 'Loading...', error: 'Unable to load data.',
+        retry: 'Retry', empty: 'No data available.', spot: 'Spot {{id}}', difficulty: 'Difficulty {{difficulty}}',
+    },
     map: {
         title: 'Map Explorer',
         warning: 'Safety and depth information is approximate. Always check conditions on site; no spot is guaranteed safe.',
