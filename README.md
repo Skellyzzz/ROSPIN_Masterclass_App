@@ -1,13 +1,13 @@
 # Dive Spot Finder
 
-A platform for discovering cliff jumping spots, monitoring marine water quality and detecting potential oil spills using satellite data.
+A platform for discovering and exploring cliff jumping spots.
 
 ## Project Structure
 
 ```
 ROSPIN_Masterclass_App/
 ├── frontend/            # React + TypeScript + Vite + Tailwind CSS
-├── backend/             # FastAPI (to be added)
+├── backend/             # FastAPI, migrations and data importer
 ├── gis/                 # Satellite + LiDAR data pipeline, QGIS project, web app prototype
 ├── docker-compose.yml   # PostgreSQL + PostGIS
 └── README.md
@@ -22,130 +22,105 @@ ROSPIN_Masterclass_App/
 | Database | PostgreSQL + PostGIS |
 | Infrastructure | Docker Compose (database) |
 
+## Current functionality and limitations
+
+- **Implemented:** account registration, login and profile editing; a dashboard with spot counts; and a map with satellite/OSM basemaps and spot filters. The backend exposes spot details and spatial filters.
+- **Partial:** spot details embed the separate GIS 3D viewer. Favourites and preferences are placeholders, not functional features.
+- **Experimental:** GIS-derived ratings and 3D views cover a fixed Mallorca study area, depend on available assets and external services, and are not a live worldwide dataset.
+
+**Safety:** Spot ratings are pre-selection estimates, not a guarantee of safety. Estimated depths can have errors of approximately 1–3 m; check depth, hazards, exit and current conditions on site before any jump.
+
 ## Prerequisites
 
-- [Node.js](https://nodejs.org/) 20.19+ or 22+
-- [Python](https://www.python.org/) 3.11+
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/)
-- Git
+- Docker Desktop with Compose, Python 3.11+ and Node.js. The locked frontend dependencies specify engine ranges including `^20.19.0 || ^22.13.0 || >=23.5.0`; check `frontend/package-lock.json` for the installed dependency requirements. Runtime compatibility across versions has not been verified.
+- The sibling `gis/outputs/webapp` assets are needed by the frontend build and 3D viewer.
 
-## Quick Start
+## Configuration
 
-Settings live in `.env` files that are never committed. Each folder that needs one has a committed
-`.env.example` listing the keys: copy it to `.env` and fill in your values.
+Copy each `.env.example` only if its corresponding `.env` does not already exist. Never commit secrets.
 
-| File | Used by | Holds |
-|---|---|---|
-| `.env` | `docker-compose.yml` | database user, password, name, port |
-| `backend/.env` | the API | database connection string, allowed frontend addresses |
-| `frontend/.env` | the web app | the API's address (public: never put secrets here) |
+| File | Purpose |
+|---|---|
+| `.env` | Compose database user, password, name and host port. |
+| `backend/.env` | `DATABASE_URL`, `CORS_ORIGINS` and a private, stable `JWT_SECRET` of at least 32 characters. |
+| `frontend/.env` | Required `VITE_API_URL`; browser-visible, so never put secrets here. |
 
-### 1. Database
+Set `DATABASE_URL` to `postgresql+psycopg://<user>:<password>@localhost:<port>/<database>` using the actual database credentials and Compose host port. URL-encode special characters in credentials. Changing `POSTGRES_PASSWORD` in `.env` does not change the password of an already initialized database; update the database password separately if necessary. Do not delete the database volume to troubleshoot: that deletes data.
 
-```bash
-cp .env.example .env        # then set your own POSTGRES_PASSWORD
+## Local setup
+
+These commands use PowerShell on Windows. Run each block in the indicated directory; on macOS/Linux use the virtual environment's `.venv/bin` executables instead.
+
+1. From the repository root, create `.env` if needed, configure its database password, and start the database:
+
+```powershell
+Copy-Item .env.example .env
 docker compose up -d
 ```
 
-### 2. Frontend
+2. From `backend`, create the environment, install dependencies and create `backend/.env` if needed:
 
-```bash
-cd frontend
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+Copy-Item .env.example .env
+.\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
+Set `JWT_SECRET` to the generated value and configure `DATABASE_URL` and `CORS_ORIGINS` in `backend/.env`. Use an installed compatible Python version if 3.13 is unavailable. Then apply migrations and start the API:
+
+```powershell
+.\.venv\Scripts\python.exe -m alembic upgrade head
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
+```
+
+To populate a new database, run the following separately from `backend` before or while the API is running. **This replaces all existing spot data** with `gis/outputs/webapp/spots.geojson`; do not rerun it casually.
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.import_spots
+```
+
+3. In another terminal, from `frontend`, create `.env` if needed, then install and start:
+
+```powershell
+Copy-Item .env.example .env
 npm install
-cp .env.example .env
 npm run dev
 ```
 
-The app runs at <http://localhost:5173>. See [`frontend/README.md`](frontend/README.md) for details.
+Open <http://localhost:5173>. The API documentation is at <http://localhost:8000/docs>; <http://localhost:8000/api/health/db> checks the database and PostGIS connection. See [frontend setup](frontend/README.md) for more details.
 
-### 3. Backend
+## API
 
-```bash
-cd backend
-py -3.13 -m venv .venv                 # Python 3.11+
-.venv/Scripts/python -m pip install -r requirements.txt
-cp .env.example .env
-.venv/Scripts/alembic upgrade head     # create or update the tables
-.venv/Scripts/python -m scripts.import_spots   # load the 133 spots from gis/outputs/webapp/spots.geojson
-.venv/Scripts/uvicorn app.main:app --reload
-```
+| Endpoint | Authentication | Purpose |
+|---|---|---|
+| `GET /api/health`, `GET /api/health/db` | Public | Health and PostGIS checks. |
+| `GET /api/spots`, `GET /api/spots/{spot_id}` | Public | GeoJSON spots and details. The list supports `bbox`, `safety`, `difficulty_max`, `height_min` and `height_max`. |
+| `POST /api/auth/register`, `POST /api/auth/login` | Public | Register or log in and receive a bearer token. |
+| `GET /api/auth/me`, `PATCH /api/auth/me` | Bearer token | Read the account or update its name. |
+| `POST /api/auth/change-password` | Bearer token | Change the account password. |
 
-The API runs at <http://localhost:8000> (interactive docs at `/docs`). On macOS/Linux use `.venv/bin/` instead of `.venv/Scripts/`.
+JWTs expire after 30 minutes by default. The browser stores the token for the session; changing the secret invalidates issued tokens. Password changes do not revoke existing tokens.
 
-**Changing the database:** edit or add a model in `backend/app/models/`, then generate a migration and read it before applying it:
+## Tests and builds
 
-```bash
-.venv/Scripts/alembic revision --autogenerate -m "describe the change"
-.venv/Scripts/alembic upgrade head
-```
+From `backend`, install test dependencies with `.\.venv\Scripts\python.exe -m pip install -r requirements-test.txt`, then run `.\.venv\Scripts\python.exe -m pytest`. These tests use SQLite and do not verify PostGIS or the importer. From `frontend`, run `npm test` (Vitest), `npm run lint` (Oxlint), and `npm run build`; `npm run preview` previews the build.
 
-The import script replaces all spots each time it runs. Spot texts are stored as codes (e.g. `seabed: "sand"`, issue `rocks_at_entry`) for the frontend to translate. The GIS pipeline writes them (`issue_codes`, `seabed_code`, … in `spots.geojson`); the import stops if it meets a code missing from the lists in `backend/scripts/import_spots.py`.
+## GIS pipeline and deployment
 
-**Deploying the API to AWS Lambda:** build the package, then upload `backend/build/lambda.zip` to the Lambda
-function (runtime Python 3.13, architecture arm64, handler `app.lambda_handler.handler`). The function reads
-`DATABASE_URL` and `CORS_ORIGINS` from its environment variables, set in the Lambda console, never in the zip.
+The experimental pipeline derives depth estimates from PlanetScope and ICESat-2, analyzes LiDAR cliffs, orthophotos, waves and access, and exports spot data and a static 3D prototype. The existing Mallorca output reports 133 spots. Full regeneration requires prepared datasets, licensed Planet imagery, QGIS with PDAL, a separate Python environment and external services; some inputs are not included. Scripts can overwrite generated outputs. See [GIS methodology, attribution and setup](gis/README.md) and [output details and safety limitations](gis/outputs/README.md).
 
-```bash
-.venv/Scripts/python scripts/build_lambda.py   # add --arch x86_64 for an x86_64 function
-```
+Docker Compose provisions the database only. The backend includes `scripts/build_lambda.py` for Lambda packaging, but production deployment is not verified. The frontend build copies GIS prototype assets; static hosting must serve them and support application routes.
 
-## Database (PostgreSQL + PostGIS)
+## Troubleshooting
 
-The database runs in Docker using the `postgis/postgis:16-3.4` image.
-
-### Connection details
-
-The user, password, database name and port come from the root `.env` (see `.env.example`). The backend
-connects with the matching `DATABASE_URL` in `backend/.env`:
-
-```
-postgresql+psycopg://<POSTGRES_USER>:<POSTGRES_PASSWORD>@localhost:<DB_PORT>/<POSTGRES_DB>
-```
-
-The example port, `5433`, avoids conflicts with a local PostgreSQL instance on `5432`. The database keeps
-the password it was first created with: changing `POSTGRES_PASSWORD` later has no effect until you
-recreate the volume (`docker compose down -v`, which deletes the data).
-
-### Verify PostGIS
-
-Replace `divespot` with your `POSTGRES_USER` / `POSTGRES_DB` if you changed them.
-
-```bash
-docker exec -it divespot-db psql -U divespot -d divespot -c "SELECT PostGIS_Version();"
-```
-
-Run a basic spatial query:
-
-```bash
-docker exec -it divespot-db psql -U divespot -d divespot -c "SELECT ST_AsText(ST_SetSRID(ST_MakePoint(28.0, 44.2), 4326));"
-```
-
-Expected result: `POINT(28 44.2)`.
-
-### Useful commands
-
-| Command | Effect |
-|---|---|
-| `docker compose up -d` | Start the database |
-| `docker compose stop` | Stop it (data is kept) |
-| `docker compose down` | Remove the container (data is kept in the volume) |
-| `docker compose down -v` | Remove the container and all data |
-| `docker ps` | Check running containers |
-
-### Troubleshooting
-
-- **`port is already allocated`:** another service is using the port. Set another `DB_PORT` in `.env` (for example `5434`) and use the same port in `backend/.env`'s `DATABASE_URL`.
-- **`required variable ... is missing a value`:** the root `.env` is missing or incomplete; copy `.env.example` to `.env`.
-- **Docker command not found or engine not running:** start Docker Desktop and wait until it reports the engine is running.
-
-## GIS data pipeline (`gis/`)
-
-The satellite and LiDAR processing behind the spots: PlanetScope water depth calibrated with ICESat-2, Sentinel-2 monthly statistics, LiDAR cliff analysis, orthophoto rock detection, wave exposure and swim routes. For the Mallorca test area it already produces 133 rated jump spots (`gis/outputs/spots/cliff_spots.gpkg`) and a static web app prototype with a 3D diorama per spot (`gis/outputs/webapp`).
-
-Details, data sources and how to run it: [`gis/README.md`](gis/README.md).
+- Missing `JWT_SECRET`: configure it in `backend/.env` before migrations or API startup.
+- Database unavailable or password rejected: check Docker, the port and the credentials of the existing database against `DATABASE_URL`.
+- No spots: check `/api/spots` and import the dataset only if replacing existing spots is intended.
+- Missing `VITE_API_URL`: configure `frontend/.env` and restart Vite.
 
 ## Roadmap
 
-- **Phase 1 – MVP Foundation:** authentication, dashboard, interactive map, first cliff jumping spots, water quality structure
-- **Phase 2 – Advanced Features:** Copernicus Marine data, bathymetry, suitability score, oil spill detection with Sentinel-1
-- **Phase 3 – Finalization:** environmental alerts, anomaly detection, testing, documentation, demo
+- Validate spot data and 3D rendering against real-world observations and additional devices.
+- Improve spot discovery and extend coverage where reliable data is available.
+- Complete favourites and preferences.

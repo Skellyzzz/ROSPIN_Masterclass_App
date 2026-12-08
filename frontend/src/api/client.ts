@@ -40,3 +40,42 @@ export async function apiGet<T>(
     }
     return (await response.json()) as T
 }
+
+export async function apiPost<T>(path: string, data: unknown): Promise<T> {
+    let response: Response
+    try {
+        response = await fetch(config.apiUrl + path, {
+            method: 'POST',
+            headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+            body: JSON.stringify(data),
+        })
+    } catch {
+        throw new ApiError(`Could not reach the API at ${config.apiUrl}`, null)
+    }
+
+    if (!response.ok) {
+        const body = await response.json().catch(() => null)
+        const detail = typeof body?.detail === 'string' ? body.detail : 'Please check your information and try again.'
+        throw new ApiError(detail, response.status)
+    }
+    return (await response.json()) as T
+}
+
+export async function apiAuthenticated<T>(path: string, method: 'POST' | 'PATCH', data: unknown, token: string): Promise<T> {
+    let response: Response
+    try {
+        response = await fetch(config.apiUrl + path, {
+            method,
+            headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify(data),
+        })
+    } catch {
+        throw new ApiError(`Could not reach the API at ${config.apiUrl}`, null)
+    }
+    if (!response.ok) {
+        const body = await response.json().catch(() => null)
+        throw new ApiError(typeof body?.detail === 'string' ? body.detail : 'Please check your information and try again.', response.status)
+    }
+    if (response.status === 204) return undefined as T
+    return await response.json() as T
+}

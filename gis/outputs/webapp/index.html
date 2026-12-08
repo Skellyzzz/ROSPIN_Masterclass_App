@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ro">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -67,21 +67,22 @@
   }
 
   /* ---------- vizualizarea 3D a unui punct */
-  #v3d { position: fixed; inset: 0; z-index: 2000; display: none;
+  #v3d { position: fixed; inset: 0; z-index: 2000; display: none; overflow: hidden;
     background: radial-gradient(ellipse at 50% 38%, #3a4652 0%, #1b222b 55%, #0d1116 100%); }
-  #v3d.on { display: block; }
+  #v3d.on { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
   /* trecere prin negru intre harta si macheta */
   #fade { position: fixed; inset: 0; z-index: 3000; background: #000; opacity: 0; pointer-events: none;
     transition: opacity .35s ease; display: flex; align-items: center; justify-content: center; }
   #fade.on { opacity: 1; pointer-events: auto; }
   #fadeMsg { color: #cfd6de; font: 600 14px system-ui, sans-serif; letter-spacing: .02em; }
+  #stage3d { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
   #c3d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-  #v3d .top { position: absolute; top: calc(10px + env(safe-area-inset-top)); left: 10px; right: 10px; display: flex;
-    justify-content: space-between; gap: 8px; z-index: 3; pointer-events: none; }
+  #v3d .top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; z-index: 3;
+    padding: calc(8px + env(safe-area-inset-top)) 10px 8px; }
   #v3d .top button { pointer-events: auto; border: none; border-radius: 20px; padding: 9px 14px; font: 600 14px system-ui, sans-serif;
     background: rgba(18,22,28,.72); color: #fff; backdrop-filter: blur(6px); }
   #labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 2; }
-  .lbl { position: absolute; left: 0; top: 0; white-space: nowrap; font: 500 11.5px/1.3 system-ui, sans-serif;
+  .lbl { position: absolute; left: 0; top: 0; max-width: 100%; overflow-wrap: anywhere; font: 500 11.5px/1.3 system-ui, sans-serif;
     color: #fff; background: rgba(18,22,28,.78); padding: 4px 9px; border-radius: 9px; opacity: 0; transition: opacity .3s;
     box-shadow: 0 2px 8px rgba(0,0,0,.35); }
   .lbl b { font-weight: 700; }
@@ -94,20 +95,22 @@
   .lbl.swim { background: rgba(0,140,160,.92); }
   #loading3d { position: absolute; left: 50%; top: 40%; transform: translate(-50%,-50%); z-index: 3; color: #123;
     font: 600 14px system-ui, sans-serif; background: rgba(255,255,255,.88); padding: 10px 16px; border-radius: 12px; display: none; }
-  #sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; background: var(--panel); color: var(--text);
-    border-radius: 16px 16px 0 0; box-shadow: 0 -6px 24px rgba(0,0,0,.28); max-height: 70vh; display: flex; flex-direction: column;
-    transform: translateY(calc(100% - var(--peek, 120px))); transition: transform .3s ease;
+  #sheet { z-index: 4; background: var(--panel); color: var(--text); min-height: 0; max-height: 45vh;
+    border-radius: 16px 16px 0 0; box-shadow: 0 -6px 24px rgba(0,0,0,.28); display: flex; flex-direction: column;
     padding-bottom: env(safe-area-inset-bottom); }
-  #sheet.open { transform: none; }
-  #sheet .handle { padding: 8px 14px 8px; cursor: pointer; flex: none; }
+  #sheet .handle { padding: 8px 14px 8px; cursor: pointer; overflow: auto; flex: 0 1 auto; }
   #sheet .grip { width: 38px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 8px; }
   #sheet .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
   #sheet .stats div { background: var(--bg); border-radius: 8px; padding: 5px 4px; text-align: center; font-size: 11px; color: var(--muted); }
   #sheet .stats b { display: block; font-size: 15px; color: var(--text); }
-  #sheet .body { overflow: auto; padding: 0 14px 14px; }
+  #sheet .body { display: none; overflow: auto; min-height: 0; padding: 0 14px 14px; }
+  #sheet.open .body { display: block; }
   #sheet .pp td:first-child { color: var(--muted); }
   @media (min-width: 761px) {
-    #sheet { left: auto; right: 14px; bottom: 14px; top: 64px; width: 380px; max-height: none; border-radius: 14px; transform: none; }
+    #v3d.on { grid-template-columns: minmax(0, 1fr) min(380px, 40%); grid-template-rows: auto minmax(0, 1fr); }
+    #v3d .top { grid-column: 1 / -1; }
+    #sheet { max-height: none; margin: 0 10px 10px 0; border-radius: 14px; }
+    #sheet .body { display: block; }
     #sheet .grip { display: none; }
   }
 </style>
@@ -120,27 +123,27 @@
 <div id="app">
   <aside id="side">
     <h1>Dive Spot Finder</h1>
-    <div class="sub">Prototip – zona de test Mallorca (est). Date: LiDAR PNOA 2024, PlanetScope, ICESat-2, ortofoto PNOA 25 cm, harta bionomica GOIB, Sentinel-2, Open-Meteo, OpenStreetMap.</div>
-    <div class="warn"><b>Pre-selectie, nu garantie.</b> Adancimea vine din satelit (eroare ~1–3 m), iar bolovanii din apa adanca nu se vad. Verifica intotdeauna adancimea la fata locului si nu sari singur.</div>
+    <div class="sub">Prototype – test area in eastern Mallorca. Data: LiDAR PNOA 2024, PlanetScope, ICESat-2, PNOA 25 cm orthophoto, GOIB bionomic map, Sentinel-2, Open-Meteo, OpenStreetMap.</div>
+    <div class="warn"><b>Pre-selection, not a guarantee.</b> Depth is estimated from satellite data (error ~1–3 m), and boulders in deep water are not visible. Always check the depth on site and never jump alone.</div>
 
-    <fieldset><legend>Conditii (prognoza valuri live)</legend>
-      <div class="seg" id="days"><button data-d="0" class="on">Azi</button><button data-d="1">Maine</button><button data-d="2">Poimaine</button></div>
-      <label style="margin-top:8px"><input type="checkbox" id="fcmode"> Coloreaza dupa conditiile zilei</label>
-      <div id="fc-status">Se incarca prognoza…</div>
+    <fieldset><legend>Conditions (live wave forecast)</legend>
+      <div class="seg" id="days"><button data-d="0" class="on">Today</button><button data-d="1">Tomorrow</button><button data-d="2">Day after tomorrow</button></div>
+      <label style="margin-top:8px"><input type="checkbox" id="fcmode"> Color by the day's conditions</label>
+      <div id="fc-status">Loading forecast…</div>
     </fieldset>
 
-    <fieldset><legend>Siguranta (statica)</legend>
-      <label><input type="checkbox" class="fs" value="1" checked><span class="dot" style="background:var(--green)"></span>Promitator</label>
-      <label><input type="checkbox" class="fs" value="2" checked><span class="dot" style="background:var(--amber)"></span>Atentie – verifica</label>
-      <label><input type="checkbox" class="fs" value="3"><span class="dot" style="background:var(--red)"></span>Nesigur</label>
+    <fieldset><legend>Safety (static)</legend>
+      <label><input type="checkbox" class="fs" value="1" checked><span class="dot" style="background:var(--green)"></span>Promising</label>
+      <label><input type="checkbox" class="fs" value="2" checked><span class="dot" style="background:var(--amber)"></span>Caution – check</label>
+      <label><input type="checkbox" class="fs" value="3"><span class="dot" style="background:var(--red)"></span>Unsafe</label>
     </fieldset>
 
-    <fieldset><legend>Dificultate</legend>
+    <fieldset><legend>Difficulty</legend>
       <select id="fdiff">
-        <option value="0">Toate</option><option value="1">Incepator</option><option value="2">Intermediar</option>
-        <option value="3">Avansat</option><option value="4">Expert</option><option value="5">Extrem</option>
+        <option value="0">All</option><option value="1">Beginner</option><option value="2">Intermediate</option>
+        <option value="3">Advanced</option><option value="4">Expert</option><option value="5">Extreme</option>
       </select>
-      <div style="margin-top:8px">Inaltime minima: <b id="hval">3</b> m</div>
+      <div style="margin-top:8px">Minimum height: <b id="hval">3</b> m</div>
       <input type="range" id="fh" min="3" max="24" step="1" value="3">
     </fieldset>
 
@@ -149,31 +152,31 @@
   </aside>
   <div id="map"></div>
 </div>
-<button id="fab">☰ Filtre si lista</button>
+<button id="fab">☰ Filters and list</button>
 
 <div id="fade"><span id="fadeMsg"></span></div>
 <div id="v3d" aria-hidden="true">
-  <canvas id="c3d"></canvas>
-  <div id="labels"></div>
-  <div class="top"><button id="back3d">← Harta</button><span style="display:flex;gap:6px"><button id="mode3d">⁘ Nor de puncte</button><button id="replay3d">↻</button></span></div>
-  <div id="loading3d">Se incarca norul de puncte…</div>
+  <div class="top"><button id="back3d">← Map</button><span style="display:flex;gap:6px"><button id="mode3d">⁘ Point cloud</button><button id="replay3d">↻</button></span></div>
+  <div id="stage3d"><canvas id="c3d"></canvas><div id="labels"></div></div>
+  <div id="loading3d">Loading point cloud…</div>
   <div id="sheet"><div class="handle" id="sheetHandle"><div class="grip"></div><div id="sheetHead"></div></div>
     <div class="body" id="sheetBody"></div></div>
 </div>
 
+<script src="translations.js"></script>
 <script>
 const C = { 1: "#1a9850", 2: "#e08a1e", 3: "#d73027" };
 const FC = { calm: "#1a9850", moderat: "#e08a1e", agitat: "#d73027", nd: "#8a94a3" };
-const MONTHS = ["I","F","M","A","M","I","I","A","S","O","N","D"];
+const MONTHS = ["J","F","M","A","M","J","J","A","S","O","N","D"];
 const map = L.map("map", { zoomControl: true }).setView([39.497, 3.302], 16);
 const pnoa = L.tileLayer.wms("https://www.ign.es/wms-inspire/pnoa-ma", {
-  layers: "OI.OrthoimageCoverage", format: "image/jpeg", maxZoom: 21, attribution: "Ortofoto PNOA © IGN"
+  layers: "OI.OrthoimageCoverage", format: "image/jpeg", maxZoom: 21, attribution: "PNOA orthophoto © IGN"
 });
 const esri = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
   { maxZoom: 19, attribution: "Imagery © Esri, Maxar, Earthstar Geographics" }).addTo(map);   // implicit
 const osm = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
   { maxZoom: 19, attribution: "© OpenStreetMap" });
-L.control.layers({ "Esri satelit": esri, "Ortofoto PNOA 25 cm": pnoa, "OpenStreetMap": osm }).addTo(map);
+L.control.layers({ "Esri satellite": esri, "PNOA 25 cm orthophoto": pnoa, "OpenStreetMap": osm }).addTo(map);
 
 let day = 0, fcMode = false, forecast = null;
 const layer = L.layerGroup().addTo(map);
@@ -186,9 +189,9 @@ function showSwim(p) {
   const ll = p.swim.map(c => [c[1], c[0]]);
   L.polyline(ll, { color: "#003a40", weight: 6, opacity: 0.6 }).addTo(swimLayer);
   L.polyline(ll, { color: "#00e5ff", weight: 3, dashArray: "6 5" }).addTo(swimLayer)
-    .bindTooltip(`inot ~${p.exit_dist_m} m pana la iesire`, { sticky: true });
+    .bindTooltip(`swim ~${p.exit_dist_m} m to the exit`, { sticky: true });
   L.circleMarker(ll[ll.length - 1], { radius: 6, color: "#003a40", weight: 2, fillColor: "#00e5ff", fillOpacity: 1 })
-    .bindTooltip(`Iesire: ${esc(p.exit_type)}`, { direction: "top" }).addTo(swimLayer);
+    .bindTooltip(`Exit: ${esc(translateSpotText("exit_type", p.exit_type))}`, { direction: "top" }).addTo(swimLayer);
 }
 
 function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
@@ -215,35 +218,36 @@ function dayCond(p) {
   const mx = Math.max(...v);
   return { cls: mx < 0.5 ? "calm" : mx < 1.0 ? "moderat" : "agitat", max: mx };
 }
-const CTXT = { calm: "calm (< 0.5 m la punct)", moderat: "valuri 0.5–1 m – doar experimentati", agitat: "valuri > 1 m – NU sari", nd: "fara date" };
+const CTXT = { calm: "calm (< 0.5 m at the spot)", moderat: "waves 0.5–1 m – experienced only", agitat: "waves > 1 m – DO NOT jump", nd: "no data" };
+const FC_LABEL = { calm: "calm", moderat: "moderate", agitat: "rough", nd: "no data" };
 
 function popup(p) {
-  const reasons = (p.issues && p.issues !== "-") ? p.issues.split("; ").map(r => `<li>${esc(r)}</li>`).join("") : "<li>nicio problema detectata</li>";
+  const reasons = (p.issues && p.issues !== "-") ? p.issues.split("; ").map(r => `<li>${esc(translateSpotText("issues", r))}</li>`).join("") : "<li>no issues detected</li>";
   const cond = dayCond(p);
   const best = new Set(p.best_months || []);
   const R = (META.best_rule || {});
   const tip = i => { const v = (p.months || {})[i + 1] || {}; const a = [];
-    if (v.calm != null) a.push(`${v.calm}% zile calme`);
-    if (v.sst != null) a.push(`apa ${v.sst} °C`);
-    if (v.foam != null) a.push(`spuma in ${v.foam}% din imagini`);
+    if (v.calm != null) a.push(`${v.calm}% calm days`);
+    if (v.sst != null) a.push(`water ${v.sst} °C`);
+    if (v.foam != null) a.push(`foam in ${v.foam}% of images`);
     return a.join(", "); };
-  const months = p.months ? `<div class="small">Luni bune (valuri calme in ≥${R.calm_min_pct || 80}% din zile, apa ≥${R.sst_min_c || 21} °C, putina spuma pe Sentinel-2) – tine mouse-ul pe luna pentru detalii</div><div class="months">${MONTHS.map((m, i) => `<span class="${best.has(i + 1) ? "good" : ""}" title="${esc(tip(i))}">${m}</span>`).join("")}</div>` : "";
+  const months = p.months ? `<div class="small">Good months (calm waves on ≥${R.calm_min_pct || 80}% of days, water ≥${R.sst_min_c || 21} °C, little foam on Sentinel-2) – hover over a month for details</div><div class="months">${MONTHS.map((m, i) => `<span class="${best.has(i + 1) ? "good" : ""}" title="${esc(tip(i))}">${m}</span>`).join("")}</div>` : "";
   return `<div class="pp">
-    <h3>Punct #${p.id} – ${p.height_m} m</h3>
-    <span class="badge" style="background:${C[p.safety]}">${esc(p.safety_txt)}</span>
-    <span class="badge" style="background:#2166ac">${esc(p.difficulty_txt)}</span>
-    ${cond ? `<span class="badge" style="background:${FC[cond.cls]}">${["Azi", "Maine", "Poimaine"][day]}: ${esc(CTXT[cond.cls])}</span>` : ""}
+    <h3>Spot #${p.id} – ${p.height_m} m</h3>
+    <span class="badge" style="background:${C[p.safety]}">${esc(translateSpotText("safety_txt", p.safety_txt))}</span>
+    <span class="badge" style="background:#2166ac">${esc(translateSpotText("difficulty_txt", p.difficulty_txt))}</span>
+    ${cond ? `<span class="badge" style="background:${FC[cond.cls]}">${["Today", "Tomorrow", "Day after tomorrow"][day]}: ${esc(CTXT[cond.cls])}</span>` : ""}
     <ul>${reasons}</ul>
     <table>
-      <tr><td>Inaltime / apa la</td><td>${p.height_m} m / ${p.clearance_m} m pe orizontala</td></tr>
-      <tr><td>Adancime (conservator)</td><td>${p.depth_est_m ?? "?"} m (necesar ${p.min_depth_req_m} m)</td></tr>
-      <tr><td>Fund (satelit / harta)</td><td>${esc(p.bottom_txt)} · ${esc(p.seabed_txt)}</td></tr>
-      <tr><td>Loc de elan</td><td>${p.run_up_m} m${p.crevasse_behind ? " · crapatura in spate" : ""}</td></tr>
-      <tr><td>Iesire din apa</td><td>${p.exit_dist_m != null ? `~${p.exit_dist_m} m de inot (traseul albastru) pana la ${esc(p.exit_type)}` : esc(p.exit_type || "necunoscut")}</td></tr>
-      <tr><td>Expunere valuri</td><td>${esc(p.exposure_txt)} (deschis ${esc(p.open_sector)})</td></tr>
-      <tr><td>Acces</td><td>${esc(p.access_txt)}</td></tr>
+      <tr><td>Height / water at</td><td>${p.height_m} m / ${p.clearance_m} m horizontally</td></tr>
+      <tr><td>Depth (conservative)</td><td>${p.depth_est_m ?? "?"} m (${p.min_depth_req_m} m required)</td></tr>
+      <tr><td>Bottom (satellite / map)</td><td>${esc(translateSpotText("bottom_txt", p.bottom_txt))} · ${esc(translateSpotText("seabed_txt", p.seabed_txt))}</td></tr>
+      <tr><td>Run-up</td><td>${p.run_up_m} m${p.crevasse_behind ? " · crevice behind" : ""}</td></tr>
+      <tr><td>Water exit</td><td>${p.exit_dist_m != null ? `~${p.exit_dist_m} m swim (blue route) to ${esc(translateSpotText("exit_type", p.exit_type))}` : esc(translateSpotText("exit_type", p.exit_type) || "unknown")}</td></tr>
+      <tr><td>Wave exposure</td><td>${esc(translateSpotText("exposure_txt", p.exposure_txt))} (open ${esc(translateSpotText("open_sector", p.open_sector))})</td></tr>
+      <tr><td>Access</td><td>${esc(translateSpotText("access_txt", p.access_txt))}</td></tr>
     </table>${months}
-    <div class="small">Verifica adancimea la fata locului inainte de orice saritura.</div></div>`;
+    <div class="small">Check the depth on site before any jump.</div></div>`;
 }
 
 // ---------------------------------------------------------------- selectarea unui punct
@@ -265,11 +269,11 @@ function sheetHtml(p) {
   return {
     head: `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
         <b style="font-size:16px">#${p.id} · ${p.height_m} m</b>
-        <span><span class="badge" style="background:${C[p.safety]}">${esc(p.safety_txt)}</span>
-        <span class="badge" style="background:#2166ac">${esc(p.difficulty_txt)}</span></span></div>
-      <div class="stats"><div><b>${p.height_m} m</b>inaltime</div><div><b>${p.depth_est_m ?? "?"} m</b>adancime</div>
-        <div><b>${p.exit_dist_m ?? "?"} m</b>inot</div>
-        <div><b style="color:${cond ? FC[cond.cls] : "inherit"}">${cond && cond.max != null ? cond.max.toFixed(1) + " m" : "–"}</b>val ${["azi", "maine", "poimaine"][day]}</div></div>`,
+        <span><span class="badge" style="background:${C[p.safety]}">${esc(translateSpotText("safety_txt", p.safety_txt))}</span>
+        <span class="badge" style="background:#2166ac">${esc(translateSpotText("difficulty_txt", p.difficulty_txt))}</span></span></div>
+      <div class="stats"><div><b>${p.height_m} m</b>height</div><div><b>${p.depth_est_m ?? "?"} m</b>depth</div>
+        <div><b>${p.exit_dist_m ?? "?"} m</b>swim</div>
+        <div><b style="color:${cond ? FC[cond.cls] : "inherit"}">${cond && cond.max != null ? cond.max.toFixed(1) + " m" : "–"}</b>wave ${["today", "tomorrow", "day after tomorrow"][day]}</div></div>`,
     body: popup(p)
   };
 }
@@ -287,8 +291,8 @@ function render() {
   const list = document.getElementById("list"); list.innerHTML = "";
   const feats = SPOTS.features.filter(f => passes(f.properties))
     .sort((a, b) => a.properties.safety - b.properties.safety || b.properties.height_m - a.properties.height_m);
-  document.getElementById("count").textContent = `${feats.length} din ${SPOTS.features.length} puncte`;
-  document.getElementById("fab").textContent = `☰ Filtre si lista · ${feats.length} puncte`;
+  document.getElementById("count").textContent = `${feats.length} of ${SPOTS.features.length} spots`;
+  document.getElementById("fab").textContent = `☰ Filters and list · ${feats.length} spots`;
   for (const f of feats) {
     const p = f.properties, [lon, lat] = f.geometry.coordinates;
     const cond = dayCond(p);
@@ -300,9 +304,9 @@ function render() {
     m.addTo(layer);
     const it = document.createElement("div");
     it.className = "item";
-    it.innerHTML = `<div class="t"><span>#${p.id} · ${p.height_m} m · ${esc(p.difficulty_txt)}</span>
-      <span class="badge" style="background:${color}">${fcMode && cond ? esc(cond.cls) : esc(p.safety_txt)}</span></div>
-      <div class="m">${esc(p.seabed_txt)} · adanc. ${p.depth_est_m ?? "?"} m · ${esc(p.exposure_txt)}</div>`;
+    it.innerHTML = `<div class="t"><span>#${p.id} · ${p.height_m} m · ${esc(translateSpotText("difficulty_txt", p.difficulty_txt))}</span>
+      <span class="badge" style="background:${color}">${fcMode && cond ? esc(FC_LABEL[cond.cls]) : esc(translateSpotText("safety_txt", p.safety_txt))}</span></div>
+      <div class="m">${esc(translateSpotText("seabed_txt", p.seabed_txt))} · depth ${p.depth_est_m ?? "?"} m · ${esc(translateSpotText("exposure_txt", p.exposure_txt))}</div>`;
     it.onclick = () => { document.getElementById("side").classList.remove("open"); openSpot(p); };
     list.appendChild(it);
   }
@@ -324,13 +328,13 @@ function summarizeForecast() {
   for (let i = day * 24 + 9; i <= day * 24 + 19 && i < h.time.length; i++) if (h.wave_height[i] > mx) { mx = h.wave_height[i]; dir = h.wave_direction[i]; }
   const n = SPOTS.features.map(f => dayCond(f.properties)).filter(c => c && c.cls === "calm").length;
   document.getElementById("fc-status").textContent =
-    `Larg: val max ${mx.toFixed(1)} m din ${Math.round(dir)}° (09–19h). ${n} puncte calme. Sursa: Open-Meteo Marine.`;
+    `Offshore: max wave ${mx.toFixed(1)} m from ${Math.round(dir)}° (09–19h). ${n} calm spots. Source: Open-Meteo Marine.`;
 }
 
 const wp = (window.META && META.wave_point) || { lat: 39.497, lon: 3.335 };
 fetch(`https://marine-api.open-meteo.com/v1/marine?latitude=${wp.lat}&longitude=${wp.lon}&hourly=wave_height,wave_direction,wave_period&forecast_days=3&timezone=Europe%2FMadrid`)
   .then(r => r.json()).then(js => { forecast = js; summarizeForecast(); render(); })
-  .catch(() => { document.getElementById("fc-status").textContent = "Prognoza indisponibila (fara internet?)."; });
+  .catch(() => { document.getElementById("fc-status").textContent = "Forecast unavailable (no internet connection?)."; });
 
 render();
 const b = L.latLngBounds(SPOTS.features.map(f => [f.geometry.coordinates[1], f.geometry.coordinates[0]]));

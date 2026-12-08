@@ -5,6 +5,8 @@
 // three.js se incarca doar la prima deschidere.
 // Coordonate locale: origine = punctul de desprindere la nivelul marii; three: x = est, y = sus, z = -nord.
 
+import { openLinkedSpot } from "./deep-link.js";
+
 const $ = id => document.getElementById(id);
 const G = 9.81, KICK = 1.5;          // m/s^2; viteza verticala initiala tipica la desprindere (m/s)
 
@@ -19,7 +21,7 @@ const tcache = new Map();            // url -> Promise (fisierele dalelor, comun
 const NEAR_R = 38;                   // m: in jurul saltului se descarca si punctele de detaliu (.p1)
 // moduri: hibrid (model 3D solid + discurile norului de puncte deasupra), model 3D, doar puncte
 const MODES = ["hybrid", "model", "cloud"];
-const MODE_NAME = { hybrid: "◐ Hibrid", model: "⛰ Model 3D", cloud: "⁘ Puncte" };
+const MODE_NAME = { hybrid: "◐ Hybrid", model: "⛰ 3D model", cloud: "⁘ Points" };
 let mode = (() => { try { const m = localStorage.getItem("v3dmode"); return MODES.includes(m) ? m : "hybrid"; }
                     catch (e) { return "hybrid"; } })();
 
@@ -162,23 +164,23 @@ async function init() {
   const resize = () => {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
+    const old = ctx.free;
+    if (old && old.w === w && old.h === h) return;
     renderer.setSize(w, h, false);
-    // centrul imaginii = centrul zonei libere (deasupra fisei pe telefon, in stanga ei pe ecran mare)
-    const sheet = $("sheet");
-    if (w <= 760) {
-      const peek = $("sheetHandle").offsetHeight || 120;
-      camera.aspect = w / (h + peek);
-      camera.setViewOffset(w, h + peek, 0, peek, w, h);
-      ctx.free = { w, h: h - peek, fullH: h + peek };
-    } else {
-      const side = (sheet.offsetWidth || 380) + 14;
-      camera.aspect = (w + side) / h;
-      camera.setViewOffset(w + side, h, side, 0, w, h);
-      ctx.free = { w: w - side, h, fullH: h };
+    camera.aspect = w / h;
+    ctx.free = { w, h, fullH: h };
+    if (old && seq && seq.fitViews) {
+      const half = f => Math.atan(Math.tan(camera.fov * Math.PI / 360) * Math.min(f.w / f.h, 1));
+      const scale = Math.sin(half(old)) / Math.sin(half(ctx.free));
+      camera.position.sub(controls.target).multiplyScalar(scale).add(controls.target);
+      controls.minDistance *= scale;
+      controls.maxDistance *= scale;
+      for (const view of seq.fitViews) view.pos.sub(view.tgt).multiplyScalar(scale).add(view.tgt);
     }
     camera.updateProjectionMatrix();
   };
   window.addEventListener("resize", resize);
+  if (window.ResizeObserver) new ResizeObserver(resize).observe($("stage3d"));
   ctx.resize = resize;
   return ctx;
 }
@@ -497,7 +499,7 @@ async function buildBase(meta, id) {
 }
 function modeLabel() {
   $("mode3d").textContent = MODE_NAME[mode];
-  $("mode3d").title = "Schimba modul: Hibrid / Model 3D / Puncte";
+  $("mode3d").title = "Change mode: Hybrid / 3D model / Points";
 }
 function disposeObj(o) {
   o.traverse(x => {
@@ -571,8 +573,7 @@ function label(html, cls, pos, kind) {
 function placeLabels() {
   const { camera, canvas } = ctx;
   const w = canvas.clientWidth, h = canvas.clientHeight;
-  const fw = ctx.free && w > 760 ? ctx.free.w : w;           // pe ecran mare, fisa ocupa dreapta
-  const fh = ctx.free && w <= 760 ? ctx.free.h : h;          // pe telefon, fisa ocupa jos
+  const fw = w, fh = h;
   const items = [];
   for (const l of labels) {
     const v = l.pos.clone().project(camera);
@@ -611,8 +612,8 @@ function placeLabels() {
     if (!moved) break;
   }
   for (const it of items) {
-    it.x = Math.min(Math.max(it.x, 6), fw - it.w - 6);
-    it.y = Math.min(Math.max(it.y, 56), fh - it.h - 6);
+    it.x = Math.max(0, Math.min(Math.max(it.x, 6), fw - it.w - 6));
+    it.y = Math.max(0, Math.min(Math.max(it.y, 6), fh - it.h - 6));
     it.l.el.style.transform = `translate(${it.x}px, ${it.y}px)`;
     // linia: de la punct la cel mai apropiat punct al etichetei
     const px = Math.min(Math.max(it.ax, it.x), it.x + it.w), py = Math.min(Math.max(it.ay, it.y), it.y + it.h);
@@ -711,10 +712,10 @@ function buildSequence(meta, p) {
     dyn.add(pin);
   }
   const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const exitShort = (p.exit_type || "").replace(/^mal jos, aproape plat.*$/, "mal jos / plaja");
-  const Ltake = label(`<b>Desprindere</b> · ${(p.height_m ?? h).toFixed(1)} m`, "jump", take.clone(), "take");
-  const Lentry = label(`<b>Intrare</b> · ${J.tf.toFixed(1)} s · ${Math.round(J.speed)} km/h`, "jump", entry.clone(), "entry");
-  const Lexit = S ? label(`<b>Iesire</b> · ~${Math.round(p.exit_dist_m ?? S.L)} m inot<br><small>${esc(exitShort)}</small>`,
+  const exitShort = window.translateSpotText("exit_type", p.exit_type || "");
+  const Ltake = label(`<b>Takeoff</b> · ${(p.height_m ?? h).toFixed(1)} m`, "jump", take.clone(), "take");
+  const Lentry = label(`<b>Entry</b> · ${J.tf.toFixed(1)} s · ${Math.round(J.speed)} km/h`, "jump", entry.clone(), "entry");
+  const Lexit = S ? label(`<b>Exit</b> · ~${Math.round(p.exit_dist_m ?? S.L)} m swim<br><small>${esc(exitShort)}</small>`,
     "swim", exitPos.clone(), "exit") : null;
 
   // pasii: [durata, functie(f in 0..1)]
@@ -735,7 +736,7 @@ function buildSequence(meta, p) {
   steps.push([0.01, () => { controls.autoRotate = true; }]);   // la final macheta se roteste lent, pana o atingi
   camera.position.copy(top.pos);
   controls.target.copy(ctr);
-  return { steps, i: 0, t0: null, skip: false, finish, done: false, view1 };
+  return { steps, i: 0, t0: null, skip: false, finish, done: false, view1, fitViews: [home, top] };
 }
 
 function frame(now) {
@@ -779,22 +780,21 @@ window.dip = dip;
 async function open3D(p, pre) {
   const v = $("v3d");
   current = p;
-  const slow = setTimeout(() => { $("fadeMsg").textContent = "Se pregateste macheta…"; }, 450);
+  const slow = setTimeout(() => { $("fadeMsg").textContent = "Preparing model…"; }, 450);
   const sh = window.sheetHtml(p);
   $("sheetHead").innerHTML = sh.head;
   $("sheetBody").innerHTML = sh.body;
   $("sheet").classList.remove("open");
-  requestAnimationFrame(() => $("sheet").style.setProperty("--peek", ($("sheetHandle").offsetHeight + 2) + "px"));
   v.classList.add("on");
   v.setAttribute("aria-hidden", "false");
-  $("loading3d").textContent = mode === "cloud" ? "Se incarca norul de puncte…" : "Se incarca modelul 3D…";
+  $("loading3d").textContent = mode === "cloud" ? "Loading point cloud…" : "Loading 3D model…";
   $("loading3d").style.display = "block";
   if (!history.state || history.state.v3d !== p.id) history.pushState({ v3d: p.id }, "", `#punct-${p.id}`);
   try {
     const [c, I] = await Promise.all([init(), loadIndex(), fetchBase(p.id)]);
     if (current !== p) return;
     const meta = I.spots[p.id];
-    if (!meta) throw new Error("fara date 3D");
+    if (!meta) throw new Error("no 3D data");
     const base = await buildBase(meta, p.id);
     if (current !== p) return;
     ctx.resize();
@@ -811,7 +811,7 @@ async function open3D(p, pre) {
     console.error(e);
     clearTimeout(slow);
     $("fadeMsg").textContent = "";
-    $("loading3d").textContent = "3D indisponibil pentru acest punct (fara conexiune?).";
+    $("loading3d").textContent = "3D unavailable for this spot (no connection?).";
     dip(false);
   }
 }
@@ -846,6 +846,17 @@ $("mode3d").addEventListener("click", async () => {
   ctx.dyn.add(base);
 });
 modeLabel();
-$("sheetHandle").addEventListener("click", () => $("sheet").classList.toggle("open"));
+$("sheetHandle").addEventListener("click", () => {
+  $("sheet").classList.toggle("open");
+  if (ctx) requestAnimationFrame(ctx.resize);
+});
 window.addEventListener("popstate", () => close3D(true));
 window.addEventListener("keydown", e => { if (e.key === "Escape") close3D(false); });
+const linked = openLinkedSpot(location.hash, SPOTS.features, !window.NO3D, open3D);
+if (linked === "not-found" || linked === "unavailable") {
+  const message = document.createElement("div");
+  message.setAttribute("role", "alert");
+  message.style.cssText = "position:absolute;z-index:2000;top:10px;left:10px;right:10px;padding:12px;background:#fff;color:#111";
+  message.textContent = linked === "not-found" ? "3D data is not available for this spot." : "3D view requires WebGL in your browser.";
+  document.body.appendChild(message);
+}
