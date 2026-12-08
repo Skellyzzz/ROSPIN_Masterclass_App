@@ -1,20 +1,21 @@
+from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
 import jwt
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.security import DUMMY_HASH, create_access_token, password_hash
 from app.db.session import get_db
-from app.models.user import User
-from app.schemas.auth import AuthResponse, Credentials, PasswordChange, ProfileUpdate, Registration, UserResponse
+from app.models import LoginFailure, User
+from app.schemas.auth import AccountDeletion, AuthResponse, Credentials, PasswordChange, ProfileUpdate, Registration, UserResponse
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 bearer = HTTPBearer(auto_error=False)
@@ -49,7 +50,7 @@ def current_user(
     try:
         payload = jwt.decode(
             credentials.credentials, settings.jwt_secret.get_secret_value(),
-            algorithms=["HS256"], options={"require": ["sub", "exp", "iat"]},
+            algorithms=["HS256"], options={"require": ["sub", "ver", "exp", "iat"]},
         )
         subject = payload["sub"]
         if not isinstance(subject, str) or not subject.isascii() or not subject.isdecimal() or len(subject) > 10:
@@ -57,9 +58,42 @@ def current_user(
         user = db.get(User, int(subject))
     except (jwt.InvalidTokenError, ValueError, OverflowError):
         raise unauthorized()
-    if user is None:
+    # A token from before the last password change is refused.
+    if user is None or payload["ver"] != user.token_version:
         raise unauthorized()
     return user
+
+
+# Slow down password guessing: after this many wrong passwords within FAILURE_WINDOW, for one email
+# or from one address, login answers 429 until the oldest failure is out of the window.
+MAX_FAILURES_PER_EMAIL = 5
+MAX_FAILURES_PER_IP = 20
+FAILURE_WINDOW = timedelta(minutes=15)
+
+
+def utc_now() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def client_ip(request: Request) -> str:
+    # On Lambda, Mangum fills this from the Function URL's sourceIp.
+    return request.client.host if request.client else "unknown"
+
+
+def too_many_failures(db: Session, email: str, ip: str) -> bool:
+    since = utc_now() - FAILURE_WINDOW
+    recent = select(func.count()).select_from(LoginFailure).where(LoginFailure.created_at >= since)
+    return (
+        db.scalar(recent.where(LoginFailure.email == email)) >= MAX_FAILURES_PER_EMAIL
+        or db.scalar(recent.where(LoginFailure.ip == ip)) >= MAX_FAILURES_PER_IP
+    )
+
+
+def record_failure(db: Session, email: str, ip: str) -> None:
+    now = utc_now()
+    db.execute(delete(LoginFailure).where(LoginFailure.created_at < now - FAILURE_WINDOW))  # forget old ones
+    db.add(LoginFailure(email=email, ip=ip, created_at=now))
+    db.commit()
 
 
 @router.post("/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
@@ -75,16 +109,25 @@ def register(data: Registration, db: Annotated[Session, Depends(get_db)]) -> Aut
             raise HTTPException(status.HTTP_409_CONFLICT, "Email already registered")
         raise
     db.refresh(user)
-    return AuthResponse(user=UserResponse.model_validate(user), token=create_access_token(user.id))
+    return AuthResponse(user=UserResponse.model_validate(user), token=create_access_token(user))
 
 
 @router.post("/login", response_model=AuthResponse)
-def login(data: Credentials, db: Annotated[Session, Depends(get_db)]) -> AuthResponse:
+def login(data: Credentials, request: Request, db: Annotated[Session, Depends(get_db)]) -> AuthResponse:
+    ip = client_ip(request)
+    if too_many_failures(db, data.email, ip):
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS, "Too many failed attempts. Try again in 15 minutes.",
+            headers={"Retry-After": str(int(FAILURE_WINDOW.total_seconds()))},
+        )
     user = db.scalar(select(User).where(User.email == data.email))
     valid = password_hash.verify(data.password, user.password_hash if user else DUMMY_HASH)
     if user is None or not valid:
+        record_failure(db, data.email, ip)
         raise unauthorized("Invalid email or password")
-    return AuthResponse(user=UserResponse.model_validate(user), token=create_access_token(user.id))
+    db.execute(delete(LoginFailure).where(LoginFailure.email == data.email))  # a success clears the count
+    db.commit()
+    return AuthResponse(user=UserResponse.model_validate(user), token=create_access_token(user))
 
 
 @router.get("/me", response_model=UserResponse)
@@ -101,11 +144,24 @@ def update_me(data: ProfileUpdate, user: Annotated[User, Depends(current_user)],
     return user
 
 
-@password_router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
-def change_password(data: PasswordChange, user: Annotated[User, Depends(current_user)], db: Annotated[Session, Depends(get_db)]) -> None:
+@password_router.post("/change-password", response_model=AuthResponse)
+def change_password(data: PasswordChange, user: Annotated[User, Depends(current_user)], db: Annotated[Session, Depends(get_db)]) -> AuthResponse:
+    """Signs out every other session: their tokens stop working. The response carries a new token for this one."""
     if not password_hash.verify(data.current_password, user.password_hash):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid credentials")
     user.password_hash = password_hash.hash(data.new_password)
+    user.token_version += 1
+    db.commit()
+    db.refresh(user)
+    return AuthResponse(user=UserResponse.model_validate(user), token=create_access_token(user))
+
+
+@password_router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
+def delete_account(data: AccountDeletion, user: Annotated[User, Depends(current_user)], db: Annotated[Session, Depends(get_db)]) -> None:
+    """Deletes the account for good, with its favourites and preferences. The password confirms it."""
+    if not password_hash.verify(data.password, user.password_hash):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid credentials")
+    db.delete(user)
     db.commit()
 
 
