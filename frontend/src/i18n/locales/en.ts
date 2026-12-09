@@ -80,6 +80,9 @@ const en = {
         subtitle: 'Explore cliff jumping locations.', statistics: 'Summary statistics', totalSpots: 'Cliff jumping spots',
         locations: 'Cliff jumping locations', viewAll: 'View all', loading: 'Loading...', error: 'Unable to load data.',
         retry: 'Retry', empty: 'No data available.', spot: 'Spot {{id}}', difficulty: 'Difficulty {{difficulty}}',
+        recommended: 'Recommended for you', basedOn: 'Based on your preferences: {{summary}}', upTo: 'up to {{value}} m', change: 'Change',
+        setPreferences: 'Set your preferences to get spots picked for you.', noMatches: 'No safe spots match your preferences. Try a higher limit or another level.',
+        coordinates: '{{lat}}° N · {{lon}}° E', openSpot: 'Open {{spot}}',
     },
     map: {
         title: 'Map Explorer',
