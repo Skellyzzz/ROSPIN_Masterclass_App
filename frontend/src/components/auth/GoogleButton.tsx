@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { config } from '@/config'
 
 // The parts of Google Identity Services (https://accounts.google.com/gsi/client) used here.
@@ -38,6 +39,8 @@ export default function GoogleButton({ signup = false, onCredential }: { signup?
     const container = useRef<HTMLDivElement>(null)
     const latest = useRef(onCredential)
     const [failed, setFailed] = useState(false)
+    const { t, i18n } = useTranslation()
+    const locale = i18n.resolvedLanguage ?? 'en'
 
     useEffect(() => {
         latest.current = onCredential
@@ -55,15 +58,16 @@ export default function GoogleButton({ signup = false, onCredential }: { signup?
                 type: 'standard', theme: 'filled_black', size: 'large', shape: 'pill',
                 text: signup ? 'signup_with' : 'signin_with',
                 width: Math.min(400, element.offsetWidth || 320),
+                locale, // Google's own text in the site's language
             })
         }).catch(() => {
             if (!cancelled) setFailed(true)
         })
         return () => { cancelled = true }
-    }, [signup])
+    }, [signup, locale])
 
     if (!config.google) return null
     return failed
-        ? <p role="alert" className="text-center text-sm text-white/75">Google sign-in could not load. Use your email and password, or try again later.</p>
+        ? <p role="alert" className="text-center text-sm text-white/75">{t('auth.googleUnavailable')}</p>
         : <div ref={container} className="flex min-h-11 w-full justify-center" />
 }

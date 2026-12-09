@@ -1,21 +1,24 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Menu, X } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import Logo from '@/components/ui/Logo'
+import LanguageSwitch from '@/components/ui/LanguageSwitch'
 
 const links = [
-    { href: '/#features', label: 'Features' },
-    { href: '/#about', label: 'About' },
-]
+    { href: '/#features', label: 'nav.features' },
+    { href: '/#about', label: 'nav.about' },
+] as const
 
 export default function PublicNavbar() {
     const [open, setOpen] = useState(false)
+    const { t } = useTranslation()
 
     return (
         <header className="sticky top-0 z-50 border-b border-white/10 bg-night/80 backdrop-blur">
             <nav
                 className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6"
-                aria-label="Main"
+                aria-label={t('nav.main')}
             >
                 <Link to="/" className="flex items-center gap-2.5">
                     <Logo />
@@ -28,31 +31,32 @@ export default function PublicNavbar() {
                     {links.map((l) => (
                         <li key={l.href}>
                             <a href={l.href} className="text-white/80 hover:text-white">
-                                {l.label}
+                                {t(l.label)}
                             </a>
                         </li>
                     ))}
                 </ul>
 
                 <div className="hidden items-center gap-3 md:flex">
+                    <LanguageSwitch />
                     <Link
                         to="/login"
                         className="rounded-xl border border-white/15 px-4 py-2 font-semibold hover:bg-white/10"
                     >
-                        Sign In
+                        {t('nav.signIn')}
                     </Link>
                     <Link
                         to="/signup"
                         className="rounded-xl bg-sky px-4 py-2 font-semibold text-night hover:brightness-110"
                     >
-                        Get Started
+                        {t('nav.getStarted')}
                     </Link>
                 </div>
 
                 <button
                     type="button"
                     className="rounded-lg p-2 hover:bg-white/10 md:hidden"
-                    aria-label={open ? 'Close menu' : 'Open menu'}
+                    aria-label={t(open ? 'nav.closeMenu' : 'nav.openMenu')}
                     aria-expanded={open}
                     onClick={() => setOpen((v) => !v)}
                 >
@@ -66,17 +70,18 @@ export default function PublicNavbar() {
                         {links.map((l) => (
                             <li key={l.href}>
                                 <a href={l.href} className="block py-3" onClick={() => setOpen(false)}>
-                                    {l.label}
+                                    {t(l.label)}
                                 </a>
                             </li>
                         ))}
                     </ul>
                     <div className="flex flex-col gap-2">
+                        <LanguageSwitch className="mb-2 self-start" />
                         <Link to="/login" className="rounded-xl border border-white/15 px-4 py-2.5 text-center font-semibold">
-                            Sign In
+                            {t('nav.signIn')}
                         </Link>
                         <Link to="/signup" className="rounded-xl bg-sky px-4 py-2.5 text-center font-semibold text-night">
-                            Get Started
+                            {t('nav.getStarted')}
                         </Link>
                     </div>
                 </div>

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import PublicNavbar from '@/components/layout/PublicNavbar'
 import { apiPost, ApiError } from '@/api/client'
 import { useAuth, type AuthResult } from '@/auth/AuthContext'
@@ -37,11 +39,12 @@ function useLinkToken(): string {
     return token
 }
 
-function failure(error: unknown): string {
-    return error instanceof ApiError ? error.message : 'Something went wrong. Please try again.'
+function failure(error: unknown, t: TFunction): string {
+    return error instanceof ApiError ? error.message : t('auth.failed')
 }
 
 export function ForgotPasswordPage() {
+    const { t } = useTranslation()
     const [email, setEmail] = useState('')
     const [error, setError] = useState('')
     const [sent, setSent] = useState(false)
@@ -51,7 +54,7 @@ export function ForgotPasswordPage() {
         event.preventDefault()
         if (loading) return
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-            setError('Enter a valid email address.')
+            setError(t('auth.emailInvalid'))
             return
         }
         setError('')
@@ -60,30 +63,30 @@ export function ForgotPasswordPage() {
             await apiPost('/api/auth/forgot-password', { email: email.trim() })
             setSent(true)
         } catch (err) {
-            setError(failure(err))
+            setError(failure(err, t))
         } finally {
             setLoading(false)
         }
     }
 
     return (
-        <Card title="Forgot your password?">
+        <Card title={t('accountEmail.forgotTitle')}>
             {sent ? <>
-                <Notice>If an account uses <strong>{email.trim()}</strong>, we sent it a link to choose a new password. It works for 30 minutes. Check your spam folder too.</Notice>
-                <p className="mt-6 text-center"><Link to={PAGES.login} className="font-semibold text-aqua underline underline-offset-4">Back to sign in</Link></p>
+                <Notice>{t('accountEmail.forgotSent', { email: email.trim() })}</Notice>
+                <p className="mt-6 text-center"><Link to={PAGES.login} className="font-semibold text-aqua underline underline-offset-4">{t('accountEmail.backToSignIn')}</Link></p>
             </> : <>
-                <p className="mt-3 text-white/75">Enter your account's email and we'll send you a link to choose a new password.</p>
+                <p className="mt-3 text-white/75">{t('accountEmail.forgotIntro')}</p>
                 <form className="mt-8 space-y-5" noValidate onSubmit={submit}>
                     <div>
-                        <label htmlFor="email" className="mb-2 block font-semibold">Email</label>
+                        <label htmlFor="email" className="mb-2 block font-semibold">{t('auth.email')}</label>
                         <input id="email" type="email" autoComplete="email" value={email} required className={inputClass}
                             onChange={(event) => { setEmail(event.target.value); setError('') }}
                             aria-invalid={!!error} aria-describedby={error ? 'email-error' : undefined} />
                         {error && <p id="email-error" className="mt-1 text-sm text-danger">{error}</p>}
                     </div>
-                    <button type="submit" disabled={loading} className={buttonClass}>{loading ? 'Please wait…' : 'Send reset link'}</button>
+                    <button type="submit" disabled={loading} className={buttonClass}>{t(loading ? 'auth.wait' : 'accountEmail.sendLink')}</button>
                 </form>
-                <p className="mt-6 text-center text-white/75">Remembered it? <Link to={PAGES.login} className="font-semibold text-aqua underline underline-offset-4">Sign in</Link></p>
+                <p className="mt-6 text-center text-white/75">{t('accountEmail.remembered')}<Link to={PAGES.login} className="font-semibold text-aqua underline underline-offset-4">{t('auth.signIn')}</Link></p>
             </>}
         </Card>
     )
@@ -91,6 +94,7 @@ export function ForgotPasswordPage() {
 
 export function ResetPasswordPage() {
     const token = useLinkToken()
+    const { t } = useTranslation()
     const { login } = useAuth()
     const navigate = useNavigate()
     const [password, setPassword] = useState('')
@@ -101,43 +105,43 @@ export function ResetPasswordPage() {
     async function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault()
         if (loading) return
-        if (password.length < 8) return setError('Use at least 8 characters.')
-        if (password !== confirm) return setError('Passwords do not match.')
+        if (password.length < 8) return setError(t('auth.passwordShort'))
+        if (password !== confirm) return setError(t('auth.mismatch'))
         setError('')
         setLoading(true)
         try {
             login(await apiPost<AuthResult>('/api/auth/reset-password', { token, new_password: password }))
             navigate('/dashboard', { replace: true })
         } catch (err) {
-            setError(failure(err))
+            setError(failure(err, t))
             setLoading(false)
         }
     }
 
     if (!token) return (
-        <Card title="Reset your password">
-            <Notice error>This link is incomplete. Open the link from the email again, or ask for a new one.</Notice>
-            <p className="mt-6 text-center"><Link to={PAGES.forgotPassword} className="font-semibold text-aqua underline underline-offset-4">Send a new link</Link></p>
+        <Card title={t('accountEmail.resetTitle')}>
+            <Notice error>{t('accountEmail.resetIncomplete')}</Notice>
+            <p className="mt-6 text-center"><Link to={PAGES.forgotPassword} className="font-semibold text-aqua underline underline-offset-4">{t('accountEmail.sendNewLink')}</Link></p>
         </Card>
     )
     return (
-        <Card title="Choose a new password">
-            <p className="mt-3 text-white/75">After this you'll be signed in, and signed out everywhere else.</p>
+        <Card title={t('accountEmail.chooseTitle')}>
+            <p className="mt-3 text-white/75">{t('accountEmail.chooseIntro')}</p>
             <form className="mt-8 space-y-5" noValidate onSubmit={submit}>
                 <div>
-                    <label htmlFor="new-password" className="mb-2 block font-semibold">New password</label>
+                    <label htmlFor="new-password" className="mb-2 block font-semibold">{t('accountEmail.newPassword')}</label>
                     <input id="new-password" type="password" autoComplete="new-password" value={password} required className={inputClass}
                         onChange={(event) => { setPassword(event.target.value); setError('') }} />
-                    <p className="mt-1 text-sm text-white/65">Use at least 8 characters.</p>
+                    <p className="mt-1 text-sm text-white/65">{t('auth.passwordHint')}</p>
                 </div>
                 <div>
-                    <label htmlFor="confirm-password" className="mb-2 block font-semibold">Confirm new password</label>
+                    <label htmlFor="confirm-password" className="mb-2 block font-semibold">{t('accountEmail.confirmNewPassword')}</label>
                     <input id="confirm-password" type="password" autoComplete="new-password" value={confirm} required className={inputClass}
                         onChange={(event) => { setConfirm(event.target.value); setError('') }} />
                 </div>
                 {error && <p role="alert" className="rounded-xl border border-warn/50 bg-warn/10 p-4 text-sm">{error}{' '}
-                    {error.includes('link') && <Link to={PAGES.forgotPassword} className="font-semibold text-aqua underline underline-offset-4">Send a new link</Link>}</p>}
-                <button type="submit" disabled={loading} className={buttonClass}>{loading ? 'Please wait…' : 'Save new password'}</button>
+                    {error.includes('link') && <Link to={PAGES.forgotPassword} className="font-semibold text-aqua underline underline-offset-4">{t('accountEmail.sendNewLink')}</Link>}</p>}
+                <button type="submit" disabled={loading} className={buttonClass}>{t(loading ? 'auth.wait' : 'accountEmail.saveNew')}</button>
             </form>
         </Card>
     )
@@ -146,8 +150,9 @@ export function ResetPasswordPage() {
 export function VerifyEmailPage() {
     const token = useLinkToken()
     const { user, updateUser } = useAuth()
+    const { t } = useTranslation()
     const [state, setState] = useState<'working' | 'done' | 'failed'>(token ? 'working' : 'failed')
-    const [error, setError] = useState(token ? '' : 'This link is incomplete. Open the link from the email again.')
+    const [error, setError] = useState(token ? '' : 'incomplete')
     const started = useRef(false)
 
     useEffect(() => {
@@ -155,7 +160,7 @@ export function VerifyEmailPage() {
         started.current = true
         apiPost('/api/auth/verify-email', { token })
             .then(() => setState('done'))
-            .catch((err) => { setError(failure(err)); setState('failed') })
+            .catch((err) => { setError(failure(err, t)); setState('failed') })
     }, [token])
 
     // If this browser is signed in, the banner asking to confirm should go away.
@@ -165,12 +170,12 @@ export function VerifyEmailPage() {
     }, [state, user, updateUser])
 
     return (
-        <Card title="Confirm your email">
-            {state === 'working' && <Notice>Confirming…</Notice>}
-            {state === 'done' && <Notice>Your email is confirmed. Thank you!</Notice>}
-            {state === 'failed' && <Notice error>{error} {user && 'You can send a new link from the banner in the app.'}</Notice>}
+        <Card title={t('accountEmail.verifyTitle')}>
+            {state === 'working' && <Notice>{t('accountEmail.verifying')}</Notice>}
+            {state === 'done' && <Notice>{t('accountEmail.verified')}</Notice>}
+            {state === 'failed' && <Notice error>{error === 'incomplete' ? t('accountEmail.verifyIncomplete') : error} {user && t('accountEmail.verifyFromBanner')}</Notice>}
             <p className="mt-6 text-center">
-                <Link to={user ? '/dashboard' : PAGES.login} className="font-semibold text-aqua underline underline-offset-4">{user ? 'Go to the dashboard' : 'Sign in'}</Link>
+                <Link to={user ? '/dashboard' : PAGES.login} className="font-semibold text-aqua underline underline-offset-4">{user ? t('accountEmail.goDashboard') : t('auth.signIn')}</Link>
             </p>
         </Card>
     )
