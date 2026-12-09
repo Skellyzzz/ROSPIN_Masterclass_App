@@ -99,11 +99,21 @@ Open <http://localhost:5173>. The API documentation is at <http://localhost:8000
 | `GET /api/spots`, `GET /api/spots/{spot_id}` | Public | GeoJSON spots and details. Each spot has an `area` (e.g. `east_coast`). The list supports `area`, `bbox`, `safety`, `difficulty_max`, `height_min` and `height_max`. |
 | `POST /api/auth/register`, `POST /api/auth/login` | Public | Register or log in and receive a bearer token. |
 | `POST /api/auth/google` | Public | Sign in or sign up with Google: takes the assertion from the Google verifier function (below) and returns a bearer token. An account with the same email is linked. |
+| `POST /api/auth/verify-email` | Public | Confirm the email with the token from the confirmation link (sent at sign-up). |
+| `POST /api/auth/resend-verification` | Bearer token | Send the confirmation link again (at most 3 an hour). |
+| `POST /api/auth/forgot-password` | Public | Email a password reset link (same answer whether or not the account exists; at most 3 an hour). |
+| `POST /api/auth/reset-password` | Public | Set a new password with the token from the reset link; signs in and ends other sessions. |
 | `GET /api/auth/me`, `PATCH /api/auth/me` | Bearer token | Read the account or update its name. |
 | `DELETE /api/auth/me` | Bearer token | Delete the account with its favourites and preferences; body `{"password": ...}` confirms it. |
 | `POST /api/auth/change-password` | Bearer token | Change the account password. Signs out every other session and returns a new token for this one. |
 | `GET /api/favorites`, `PUT /api/favorites/{spot_id}`, `DELETE /api/favorites/{spot_id}` | Bearer token | The account's saved spots (newest first, same shape as `/api/spots`), save a spot, unsave it. |
 | `GET /api/preferences`, `PUT /api/preferences` | Bearer token | The account's `level` (`beginner`, `intermediate`, `advanced`), `max_height_m` and `max_walk_m` (from parking); `null` means no limit. `PUT` replaces all three. |
+
+### Email: confirmation and password reset
+
+Emails go through Amazon SES. The API's Lambda reaches SES through a VPC interface endpoint for `email-smtp` (private DNS on), with SMTP credentials from SES in the Lambda's environment: `EMAIL_MODE=smtp`, `EMAIL_FROM`, `FRONTEND_URL`, `SMTP_HOST=email-smtp.eu-north-1.amazonaws.com`, `SMTP_USERNAME`, `SMTP_PASSWORD`. While SES is in its sandbox it delivers only to addresses verified in the SES console. Locally, `EMAIL_MODE=console` prints the emails (with their links) in the API's window.
+
+Accounts made before this, and Google accounts, count as confirmed. Unconfirmed users can still log in and see a banner; `REQUIRE_EMAIL_VERIFICATION=true` blocks login until they confirm. Reset links work once, for 30 minutes; confirmation links for 24 hours.
 
 ### Google sign-in
 

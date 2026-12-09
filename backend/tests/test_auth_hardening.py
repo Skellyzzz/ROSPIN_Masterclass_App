@@ -15,7 +15,7 @@ from sqlalchemy.pool import StaticPool
 from app.api import auth
 from app.db.session import get_db
 from app.main import app
-from app.models import Favorite, LoginFailure, User, UserPreferences
+from app.models import EmailSend, Favorite, LoginFailure, User, UserPreferences
 
 PASSWORD = "password123"
 
@@ -24,7 +24,7 @@ PASSWORD = "password123"
 def client():
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     event.listen(engine, "connect", lambda conn, _: conn.execute("PRAGMA foreign_keys=ON"))  # for ON DELETE CASCADE
-    for model in (User, LoginFailure, Favorite, UserPreferences):
+    for model in (User, LoginFailure, EmailSend, Favorite, UserPreferences):
         model.__table__.create(engine)
 
     def override_db():

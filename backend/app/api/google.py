@@ -1,5 +1,6 @@
 """Google sign-in, second half: the API trusts the assertion made by the verifier function (google_verify/),
 which checked the Google ID token. This function cannot check it itself: it has no internet in the VPC."""
+from datetime import datetime, timezone
 from typing import Annotated
 
 import jwt
@@ -42,15 +43,18 @@ def find_or_create(db: Session, claims: dict) -> User:
     if user is not None:
         return user
     user = db.scalar(select(User).where(User.email == claims["email"]))
+    now = datetime.now(timezone.utc).replace(tzinfo=None)  # Google verified the address
     if user is not None:
         if user.google_sub is not None:  # the email now belongs to another Google account
             raise HTTPException(status.HTTP_409_CONFLICT, "This email is linked to a different Google account")
         # Google verified the email, so this person owns it: link the account they already have.
         user.google_sub = claims["sub"]
+        user.email_verified_at = user.email_verified_at or now
         return user
     first_name = (claims.get("given_name") or claims["email"].split("@")[0])[:100]
     last_name = (claims.get("family_name") or "")[:100]
-    user = User(first_name=first_name, last_name=last_name, email=claims["email"], google_sub=claims["sub"])
+    user = User(first_name=first_name, last_name=last_name, email=claims["email"], google_sub=claims["sub"],
+                email_verified_at=now)
     db.add(user)
     return user
 

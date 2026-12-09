@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { Heart, LayoutDashboard, LogOut, Map, Menu, Settings, UserRound, X, type LucideIcon } from 'lucide-react'
 import Logo from '@/components/ui/Logo'
 import { useAuth } from '@/auth/AuthContext'
+import EmailBanner from '@/components/auth/EmailBanner'
 import { PAGES } from '@/pages'
 
 type NavigationItem = { label: string; path: string; icon: LucideIcon; end?: boolean }
@@ -82,7 +83,7 @@ export default function AuthenticatedLayout() {
                     <button type="button" onClick={() => { logout(); navigate('/login', { replace: true }) }} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-left font-semibold text-white/85 hover:bg-white/10 hover:text-white"><LogOut size={20} aria-hidden="true" />Logout</button>
                 </div>
             </aside>
-            <main id="main-content" tabIndex={-1} className={`hero-sea min-w-0 lg:ml-72 ${location.pathname === '/map' ? 'flex h-[calc(100dvh-4rem)] min-h-0 flex-col overflow-hidden p-3 lg:h-dvh' : 'min-h-[calc(100vh-4rem)] p-4 sm:p-8 lg:min-h-screen lg:p-10'}`}><Outlet /></main>
+            <main id="main-content" tabIndex={-1} className={`hero-sea min-w-0 lg:ml-72 ${location.pathname === '/map' ? 'flex h-[calc(100dvh-4rem)] min-h-0 flex-col overflow-hidden p-3 lg:h-dvh' : 'min-h-[calc(100vh-4rem)] p-4 sm:p-8 lg:min-h-screen lg:p-10'}`}><EmailBanner /><Outlet /></main>
         </div>
     )
 }

@@ -130,6 +130,7 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
                         {field('email', 'Email', 'email', 'email')}
                         {field('password', 'Password', 'password', signup ? 'new-password' : 'current-password', visible, () => setVisible((v) => !v))}
                         {signup && <p className="-mt-3 text-sm text-white/65">Use at least 8 characters.</p>}
+                        {!signup && <p className="-mt-3 text-right text-sm"><Link to={PAGES.forgotPassword} className="text-aqua underline underline-offset-4">Forgot your password?</Link></p>}
                         {signup && field('confirmPassword', 'Confirm password', 'password', 'new-password', confirmVisible, () => setConfirmVisible((v) => !v))}
                         {message && <p role={success ? 'status' : 'alert'} className="rounded-xl border border-warn/50 bg-warn/10 p-4 text-sm">{message}</p>}
                         <button type="submit" disabled={loading} className="w-full rounded-xl bg-sky px-6 py-3 font-semibold text-night hover:brightness-110 disabled:opacity-50">

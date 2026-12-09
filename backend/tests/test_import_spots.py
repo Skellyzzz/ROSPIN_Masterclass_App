@@ -13,7 +13,7 @@ from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.db.base import Base
-from app.models import Favorite, Spot, User
+from app.models import EmailSend, Favorite, Spot, User
 from scripts import import_spots
 from scripts.import_spots import distance_m, match
 
@@ -54,7 +54,7 @@ def feature(source_id: int, lon_lat: tuple[float, float], safety: int = 1) -> di
 @pytest.fixture
 def db(monkeypatch, tmp_path):
     engine = create_engine(TEST_DATABASE_URL)
-    tables = [Spot.__table__, User.__table__, Favorite.__table__]
+    tables = [Spot.__table__, User.__table__, Favorite.__table__, EmailSend.__table__]
     Base.metadata.drop_all(engine, tables=tables)
     Base.metadata.create_all(engine, tables=tables)
     monkeypatch.setattr(import_spots, "SessionLocal", sessionmaker(bind=engine))

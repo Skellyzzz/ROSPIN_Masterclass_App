@@ -1,4 +1,6 @@
-from sqlalchemy import Integer, String, text
+from datetime import datetime
+
+from sqlalchemy import DateTime, Integer, String, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -17,3 +19,9 @@ class User(Base):
     google_sub: Mapped[str | None] = mapped_column(String(255), unique=True)
     # Written into every login token; raising it (on a password change) makes all older tokens invalid.
     token_version: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+    # When the owner proved the address is theirs (confirmation link, password reset link, or Google). UTC.
+    email_verified_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+    @property
+    def email_verified(self) -> bool:
+        return self.email_verified_at is not None

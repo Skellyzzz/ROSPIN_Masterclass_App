@@ -58,6 +58,7 @@ export async function apiPost<T>(path: string, data: unknown): Promise<T> {
         const detail = typeof body?.detail === 'string' ? body.detail : 'Please check your information and try again.'
         throw new ApiError(detail, response.status)
     }
+    if (response.status === 204) return undefined as T
     return (await response.json()) as T
 }
 
