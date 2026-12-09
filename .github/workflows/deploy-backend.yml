@@ -8,7 +8,7 @@
 #   AWS_DEPLOY_ROLE_ARN    the IAM role GitHub takes on
 #   AWS_REGION             e.g. eu-north-1
 #   LAMBDA_FUNCTION_NAME   e.g. divespot-api
-#   GOOGLE_VERIFY_FUNCTION_NAME   e.g. divespot-google-verify (optional: without it that function is skipped)
+#   GOOGLE_VERIFY_FUNCTION_NAME   e.g. divespot-google-verify (required: the deploy fails without it)
 # Database changes (alembic upgrade head) and spot imports are not part of this: they are run by hand.
 name: Deploy backend to Lambda
 
@@ -62,16 +62,21 @@ jobs:
           curl --fail --silent --show-error --retry 3 --retry-delay 5 "${url%/}/api/health/db"
 
       - name: Upload the Google verifier
-        if: vars.GOOGLE_VERIFY_FUNCTION_NAME != ''
         run: |
-          aws lambda update-function-code --function-name "${{ vars.GOOGLE_VERIFY_FUNCTION_NAME }}"             --zip-file fileb://backend/build/google-verify.zip --query 'LastModified' --output text
+          if [ -z "${{ vars.GOOGLE_VERIFY_FUNCTION_NAME }}" ]; then
+            echo "::error::Set the repository variable GOOGLE_VERIFY_FUNCTION_NAME (Settings > Secrets and variables > Actions > Variables)"
+            exit 1
+          fi
+          aws lambda update-function-code --function-name "${{ vars.GOOGLE_VERIFY_FUNCTION_NAME }}" \
+            --zip-file fileb://backend/build/google-verify.zip --query 'LastModified' --output text
           aws lambda wait function-updated-v2 --function-name "${{ vars.GOOGLE_VERIFY_FUNCTION_NAME }}"
 
       - name: Check the live verifier
-        if: vars.GOOGLE_VERIFY_FUNCTION_NAME != ''
         run: |
-          url=$(aws lambda get-function-url-config --function-name "${{ vars.GOOGLE_VERIFY_FUNCTION_NAME }}"             --query FunctionUrl --output text)
+          url=$(aws lambda get-function-url-config --function-name "${{ vars.GOOGLE_VERIFY_FUNCTION_NAME }}" \
+            --query FunctionUrl --output text)
           # A made-up token must be refused with 401: that proves the code and its packages load.
-          status=$(curl --silent --output /dev/null --write-out '%{http_code}' --retry 3 --retry-delay 5             -X POST -H 'Content-Type: application/json' -d '{"credential": "not-a-token"}' "$url")
+          status=$(curl --silent --output /dev/null --write-out '%{http_code}' --retry 3 --retry-delay 5 \
+            -X POST -H 'Content-Type: application/json' -d '{"credential": "not-a-token"}' "$url")
           echo "verifier answered $status"
           test "$status" = 401
