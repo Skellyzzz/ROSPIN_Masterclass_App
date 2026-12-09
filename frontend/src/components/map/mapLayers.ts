@@ -1,13 +1,96 @@
-import type { LatLngBoundsExpression } from 'leaflet'
 import type { Safety } from '@/api/types'
+
+export type GradientLegendStop = {
+    value: number
+    color: string
+    label: string
+}
+
+export type GradientLegend = {
+    type: 'gradient'
+    unit: string
+    min: number
+    max: number
+    stops: GradientLegendStop[]
+}
+
+export type CategoricalLegendItem = {
+    code: number
+    color: string
+    label: string
+}
+
+export type CategoricalLegend = {
+    type: 'categorical'
+    items: CategoricalLegendItem[]
+}
+
+export type LayerLegend = GradientLegend | CategoricalLegend
+
+export type MapBounds = [[number, number], [number, number]]
 
 export type MapLayer = {
     id: string
-    label: string
-    imageUrl: string
-    bounds: LatLngBoundsExpression
-    legend: string
+    name: string
+    url: string
+    bounds: MapBounds
+    legend: LayerLegend
 }
 
-export const MAP_LAYERS: MapLayer[] = []
+export type LayerManifest = {
+    version: number
+    crs: string
+    layers: MapLayer[]
+}
+
+export const PROTOTYPE_BASE_PATH = '/gis-prototype'
+export const LAYERS_MANIFEST_URL = `${PROTOTYPE_BASE_PATH}/layers/layers.json`
+export const OVERLAY_OPACITY = 0.75
+
+export const SEABED_CODE_KEYS: Record<number, string> = {
+    1: 'seabed.sand',
+    2: 'seabed.sand_posidonia',
+    3: 'seabed.posidonia',
+    4: 'seabed.cymodocea_sand',
+    5: 'seabed.rock_algae',
+    6: 'seabed.rock_algae_posidonia',
+    9: 'seabed.other',
+}
+
 export const safetyColors: Record<Safety, string> = { promising: '#15803d', caution: '#b45309', unsafe: '#b91c1c' }
+
+function isValidBounds(bounds: unknown): bounds is MapBounds {
+    return Array.isArray(bounds)
+        && bounds.length === 2
+        && bounds.every((pair) => Array.isArray(pair) && pair.length === 2 && pair.every((n) => typeof n === 'number' && Number.isFinite(n)))
+}
+
+function resolveLayerUrl(rawUrl: string): string {
+    if (/^(https?:)?\//.test(rawUrl)) return rawUrl
+    return `${PROTOTYPE_BASE_PATH}/${rawUrl.replace(/^\/+/, '')}`
+}
+
+export async function loadMapLayers(signal?: AbortSignal): Promise<MapLayer[]> {
+    if (typeof fetch !== 'function') return []
+    try {
+        const response = await fetch(LAYERS_MANIFEST_URL, { signal })
+        if (!response || !response.ok) return []
+        const data = (await response.json()) as Partial<LayerManifest>
+        if (!Array.isArray(data?.layers)) return []
+        return data.layers
+            .filter((layer): layer is MapLayer =>
+                Boolean(layer)
+                && typeof layer.id === 'string'
+                && typeof layer.name === 'string'
+                && typeof layer.url === 'string'
+                && isValidBounds(layer.bounds)
+                && Boolean(layer.legend)
+                && (layer.legend.type === 'gradient' || layer.legend.type === 'categorical'))
+            .map((layer) => ({
+                ...layer,
+                url: resolveLayerUrl(layer.url),
+            }))
+    } catch {
+        return []
+    }
+}

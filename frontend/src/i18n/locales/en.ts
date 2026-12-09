@@ -50,6 +50,17 @@ const en = {
         heightValue: 'Height: {{height}} m',
         details: 'View spot details',
         layers: 'Map layers',
+        layerNone: 'No overlay',
+        layerLegend: 'Overlay legend',
+        hideLayer: 'Hide overlay',
+        layerNames: {
+            estimated_depth: 'Estimated water depth',
+            turbidity: 'Water turbidity',
+            foam_frequency: 'Summer foam frequency',
+            seabed_type: 'Seabed habitat type',
+            wave_exposure: 'Summer wave exposure',
+            sentinel2: 'Sentinel-2 summer turbidity',
+        },
     },
     spotDetail: {
         invalid: 'Spot ID is missing or invalid.', notFound: 'Spot not found.', error: 'Unable to load spot.', retry: 'Retry', back: 'Back to map', title: 'Spot {{id}}', verdict: 'Verdict', reasons: 'Main reasons', noReasons: 'No reasons reported.', height: 'Height', depth: 'Estimated water depth', required: 'Required depth', unavailable: 'Not available', jump: 'Jump', water: 'Water', exitSwim: 'Exit & swim', conditions: 'Conditions', view3d: '3D view', iframeTitle: '3D spot prototype', iframeFallback: 'If the prototype does not load, open it in a new tab.', openPrototype: 'Open prototype', prototypeHint: 'Select the spot on the prototype map to open its 3D view.', warning: 'For pre-selection only: estimated depth may be off by 1–3 m. Always verify on site.', difficulty: 'Difficulty', clearance: 'Clearance', runUp: 'Run-up', faceAngle: 'Face angle', ledge: 'Ledge height', crevasse: 'Crevasse behind', yes: 'Yes', no: 'No', seabed: 'Seabed', visibility: 'Bottom visibility', turbidity: 'Turbidity', chlorophyll: 'Chlorophyll', exitType: 'Exit type', distance: 'Swim distance', exposure: 'Exposure', calm: 'Summer calm days', facing: 'Facing', months: 'Best months', noMonths: 'Not available',
