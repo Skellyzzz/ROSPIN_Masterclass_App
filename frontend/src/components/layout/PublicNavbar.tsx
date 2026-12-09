@@ -53,15 +53,18 @@ export default function PublicNavbar() {
                     </Link>
                 </div>
 
+                <div className="flex items-center gap-2 md:hidden">
+                <LanguageSwitch />
                 <button
                     type="button"
-                    className="rounded-lg p-2 hover:bg-white/10 md:hidden"
+                    className="rounded-lg p-2 hover:bg-white/10"
                     aria-label={t(open ? 'nav.closeMenu' : 'nav.openMenu')}
                     aria-expanded={open}
                     onClick={() => setOpen((v) => !v)}
                 >
                     {open ? <X size={24} /> : <Menu size={24} />}
                 </button>
+                </div>
             </nav>
 
             {open && (
@@ -76,7 +79,6 @@ export default function PublicNavbar() {
                         ))}
                     </ul>
                     <div className="flex flex-col gap-2">
-                        <LanguageSwitch className="mb-2 self-start" />
                         <Link to="/login" className="rounded-xl border border-white/15 px-4 py-2.5 text-center font-semibold">
                             {t('nav.signIn')}
                         </Link>
