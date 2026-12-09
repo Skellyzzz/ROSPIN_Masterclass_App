@@ -79,6 +79,9 @@ const ro: Messages = {
         subtitle: 'Explorează locuri pentru sărituri.', statistics: 'Statistici', totalSpots: 'Locuri pentru sărituri',
         locations: 'Locuri pentru sărituri de pe stânci', viewAll: 'Vezi toate', loading: 'Se încarcă...', error: 'Datele nu au putut fi încărcate.',
         retry: 'Reîncearcă', empty: 'Nu există date disponibile.', spot: 'Locul {{id}}', difficulty: 'Dificultate {{difficulty}}',
+        recommended: 'Recomandate pentru tine', basedOn: 'Pe baza preferințelor tale: {{summary}}', upTo: 'până la {{value}} m', change: 'Modifică',
+        setPreferences: 'Setează-ți preferințele ca să primești locuri alese pentru tine.', noMatches: 'Niciun loc sigur nu se potrivește preferințelor tale. Încearcă o limită mai mare sau alt nivel.',
+        coordinates: '{{lat}}° N · {{lon}}° E', openSpot: 'Deschide {{spot}}',
     },
     map: {
         title: 'Explorator hartă',

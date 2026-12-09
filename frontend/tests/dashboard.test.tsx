@@ -10,7 +10,7 @@ import '../src/i18n'
 
 const service = vi.hoisted(() => ({
   getDashboardStats: vi.fn(),
-  getFeaturedSpots: vi.fn(),
+  getRecommendations: vi.fn(),
 }))
 
 vi.mock('../src/services/dashboard', () => service)
@@ -37,7 +37,7 @@ function renderDashboard() {
 beforeEach(() => {
   vi.resetAllMocks()
   service.getDashboardStats.mockResolvedValue(stats)
-  service.getFeaturedSpots.mockResolvedValue(spots)
+  service.getRecommendations.mockResolvedValue({ preferences: null, spots })
 })
 
 afterEach(cleanup)
@@ -45,7 +45,7 @@ afterEach(cleanup)
 describe('dashboard', () => {
   it('shows loading independently in every section until its request completes', async () => {
     let resolveSpots!: (value: Spot[]) => void
-    service.getFeaturedSpots.mockReturnValue(new Promise<Spot[]>((resolve) => { resolveSpots = resolve }))
+    service.getRecommendations.mockReturnValue(new Promise((resolve) => { resolveSpots = (value: Spot[]) => resolve({ preferences: null, spots: value }) }))
     renderDashboard()
     for (const heading of headings) expect(section(heading).getByText('Loading...')).toBeVisible()
     expect(await section(headings[0]).findByText('2')).toBeVisible()
@@ -55,7 +55,7 @@ describe('dashboard', () => {
   })
 
   it('shows each empty collection without hiding populated sections', async () => {
-    service.getFeaturedSpots.mockResolvedValue([])
+    service.getRecommendations.mockResolvedValue({ preferences: null, spots: [] })
     renderDashboard()
     expect(await section(headings[1]).findByText('No data available.')).toBeVisible()
     expect(section(headings[0]).queryByText('No data available.')).not.toBeInTheDocument()
@@ -63,7 +63,7 @@ describe('dashboard', () => {
 
   it('shows zero counts when there are no spots', async () => {
     service.getDashboardStats.mockResolvedValue({ totalSpots: 0, bySafety: { promising: 0, caution: 0, unsafe: 0 } })
-    service.getFeaturedSpots.mockResolvedValue([])
+    service.getRecommendations.mockResolvedValue({ preferences: null, spots: [] })
     renderDashboard()
     expect(await section(headings[1]).findByText('No data available.')).toBeVisible()
     await waitFor(() => expect(section(headings[0]).getAllByText('0')).toHaveLength(4))
@@ -71,7 +71,7 @@ describe('dashboard', () => {
 
   it.each([
     ['Summary statistics', 'getDashboardStats', stats],
-    ['Cliff jumping locations', 'getFeaturedSpots', spots],
+    ['Cliff jumping locations', 'getRecommendations', { preferences: null, spots }],
   ] as const)('isolates an error and retries only %s', async (heading, method, result) => {
     service[method].mockRejectedValueOnce(new Error('offline')).mockResolvedValue(result)
     const interaction = userEvent.setup()
@@ -108,7 +108,26 @@ describe('dashboard', () => {
     renderDashboard()
     await screen.findByText('Cala Alpha')
     const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'))
-    expect(hrefs).toEqual(['/map'])
+    expect(hrefs).toEqual(['/map', '/preferences', '/spot?id=1', '/spot?id=2'])
+    expect(screen.getByRole('link', { name: 'Open Cala Alpha' })).toHaveAttribute('href', '/spot?id=1')
+    expect(screen.getByText('Set your preferences to get spots picked for you.')).toBeVisible()
+  })
+
+  it('shows recommendations with a summary of the preferences', async () => {
+    service.getRecommendations.mockResolvedValue({ preferences: { level: 'beginner', max_height_m: 6, max_walk_m: null }, spots: [spots[0]] })
+    renderDashboard()
+    const list = within((await screen.findByRole('heading', { name: 'Recommended for you' })).closest('section')!)
+    expect(list.getByText(/Based on your preferences: Beginner · up to 6 m/)).toBeVisible()
+    expect(list.getByRole('link', { name: 'Change' })).toHaveAttribute('href', '/preferences')
+    expect(list.getByText('Cala Alpha')).toBeVisible()
+    expect(list.queryByText('Cala Beta')).not.toBeInTheDocument()
+  })
+
+  it('explains when nothing matches the preferences', async () => {
+    service.getRecommendations.mockResolvedValue({ preferences: { level: 'beginner', max_height_m: 2, max_walk_m: null }, spots: [] })
+    renderDashboard()
+    expect(await screen.findByText(/No safe spots match your preferences/)).toBeVisible()
+    expect(screen.queryByText('No data available.')).not.toBeInTheDocument()
   })
 
 })

@@ -2,7 +2,9 @@ import { MapPin, ArrowRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '@/auth/AuthContext'
-import { getDashboardStats, getFeaturedSpots } from '@/services/dashboard'
+import { getDashboardStats, getRecommendations } from '@/services/dashboard'
+import type { Preferences } from '@/api/preferences'
+import { PAGES } from '@/pages'
 import { useDashboardSection } from './useDashboardSection'
 import type { ReactNode } from 'react'
 
@@ -34,7 +36,13 @@ export default function DashboardPage() {
     const { t } = useTranslation()
     const { user, loading } = useAuth()
     const stats = useDashboardSection(getDashboardStats)
-    const spots = useDashboardSection(getFeaturedSpots)
+    const spots = useDashboardSection(getRecommendations)
+    const preferences = spots.state.status === 'success' ? spots.state.data.preferences : null
+
+    function summary(saved: Preferences) {
+        return [saved.level && t(`preferences.${saved.level}`), saved.max_height_m !== null && t('dashboard.upTo', { value: number.format(saved.max_height_m) })]
+            .filter(Boolean).join(' · ')
+    }
 
     return <div className="mx-auto max-w-7xl space-y-6">
         <header><p className="mb-2 text-sm font-bold uppercase tracking-widest text-aqua">{t('dashboard.overview')}</p><h1 className="font-display text-3xl font-bold sm:text-4xl">{!loading && user?.first_name ? t('dashboard.welcomeBack', { name: user.first_name }) : t('dashboard.welcome')}</h1><p className="mt-2 text-white/80">{t('dashboard.subtitle')}</p></header>
@@ -49,8 +57,20 @@ export default function DashboardPage() {
             </ul>}</Content>
         </Section>
         <div className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-2">
-            <Section id="dashboard-spots" title={t('dashboard.locations')} link="/map">
-                <Content section={spots} empty={(data) => !data.length}>{(data) => <ul className="space-y-3">{data.slice(0, 4).map((spot) => <li key={spot.id} className="rounded-xl bg-white/5 p-4"><div className="flex flex-wrap justify-between gap-2"><h3 className="font-bold">{spot.name ?? t('dashboard.spot', { id: number.format(spot.id) })}</h3><span className={badge}>{t(`safety.${spot.safety}`)}</span></div><p className="mt-1 text-sm text-white/80">{number.format(spot.location[1])}, {number.format(spot.location[0])}</p><p className="mt-2 text-sm">{number.format(spot.heightM)} m · {t('dashboard.difficulty', { difficulty: number.format(spot.difficulty) })}</p></li>)}</ul>}</Content>
+            <Section id="dashboard-spots" title={t(preferences ? 'dashboard.recommended' : 'dashboard.locations')} link="/map">
+                {spots.state.status === 'success' && <p className="-mt-3 mb-4 text-sm text-white/75">
+                    {preferences ? t('dashboard.basedOn', { summary: summary(preferences) }) : t('dashboard.setPreferences')}{' '}
+                    <Link to={PAGES.preferences} className="font-semibold text-aqua underline underline-offset-4">{preferences ? t('dashboard.change') : t('nav.preferences')}</Link>
+                </p>}
+                <Content section={spots} empty={(data) => !data.spots.length && !data.preferences}>{(data) => !data.spots.length ? <p className="text-white/80">{t('dashboard.noMatches')}</p> : <ul className="space-y-3">{data.spots.slice(0, 4).map((spot) => {
+                    const name = spot.name ?? t('dashboard.spot', { id: number.format(spot.id) })
+                    return <li key={spot.id}><Link to={`${PAGES.spot}?id=${encodeURIComponent(spot.id)}`} aria-label={t('dashboard.openSpot', { spot: name })}
+                        className="block rounded-xl bg-white/5 p-4 transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-aqua">
+                        <div className="flex flex-wrap justify-between gap-2"><h3 className="font-bold">{name}</h3><span className={badge}>{t(`safety.${spot.safety}`)}</span></div>
+                        <p className="mt-1 text-sm text-white/80">{t('dashboard.coordinates', { lat: number.format(spot.location[1]), lon: number.format(spot.location[0]) })}</p>
+                        <p className="mt-2 text-sm">{number.format(spot.heightM)} m · {t('dashboard.difficulty', { difficulty: number.format(spot.difficulty) })}</p>
+                    </Link></li>
+                })}</ul>}</Content>
             </Section>
         </div>
     </div>
