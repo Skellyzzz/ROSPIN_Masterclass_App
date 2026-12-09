@@ -43,7 +43,12 @@ class PasswordChange(BaseModel):
 
 
 class AccountDeletion(BaseModel):
-    password: str = Field(min_length=1, max_length=1024)
+    # Required for accounts with a password; accounts made with Google sign-in have none.
+    password: str | None = Field(default=None, min_length=1, max_length=1024)
+
+
+class GoogleSignIn(BaseModel):
+    assertion: str = Field(min_length=1, max_length=4096)
 
 
 class UserResponse(BaseModel):

@@ -3,7 +3,10 @@ import { Eye, EyeOff } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import PublicNavbar from '@/components/layout/PublicNavbar'
 import { apiPost, ApiError } from '@/api/client'
+import { signInWithGoogle } from '@/api/google'
 import { useAuth, type AuthResult } from '@/auth/AuthContext'
+import GoogleButton from '@/components/auth/GoogleButton'
+import { config } from '@/config'
 import { PAGES } from '@/pages'
 
 type Field = 'firstName' | 'lastName' | 'email' | 'password' | 'confirmPassword'
@@ -49,17 +52,34 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
             const data = signup
                 ? { first_name: values.firstName.trim(), last_name: values.lastName.trim(), email: values.email.trim(), password: values.password }
                 : { email: values.email.trim(), password: values.password }
-            const result = await apiPost<AuthResult>(signup ? '/api/auth/register' : '/api/auth/login', data)
-            login(result)
-            const from = location.state?.from
-            const path: string = typeof from === 'string' ? from : typeof from?.pathname === 'string'
-                ? from.pathname + (typeof from.search === 'string' ? from.search : '') + (typeof from.hash === 'string' ? from.hash : '')
-                : ''
-            const safe = path.startsWith('/') && !path.startsWith('//') && !path.includes('\\')
-                && !Array.from(path).some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)
-            navigate(safe ? path : '/dashboard', { replace: true })
+            finish(await apiPost<AuthResult>(signup ? '/api/auth/register' : '/api/auth/login', data))
         } catch (error) {
             setMessage(error instanceof ApiError ? error.message : 'Something went wrong. Please try again.')
+        } finally {
+            setLoading(false)
+        }
+    }
+
+    // After any successful sign-in: keep the token, then go back to the page that asked for it.
+    function finish(result: AuthResult) {
+        login(result)
+        const from = location.state?.from
+        const path: string = typeof from === 'string' ? from : typeof from?.pathname === 'string'
+            ? from.pathname + (typeof from.search === 'string' ? from.search : '') + (typeof from.hash === 'string' ? from.hash : '')
+            : ''
+        const safe = path.startsWith('/') && !path.startsWith('//') && !path.includes('\\')
+            && !Array.from(path).some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)
+        navigate(safe ? path : '/dashboard', { replace: true })
+    }
+
+    async function google(credential: string) {
+        if (loading) return
+        setMessage('')
+        setLoading(true)
+        try {
+            finish(await signInWithGoogle(credential))
+        } catch (error) {
+            setMessage(error instanceof ApiError ? error.message : 'Google sign-in failed. Please try again.')
         } finally {
             setLoading(false)
         }
@@ -98,7 +118,13 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
                 <div className="mx-auto w-full max-w-md rounded-2xl border border-white/10 bg-panel/90 p-6 shadow-2xl shadow-black/40 sm:p-8">
                     <h1 className="font-display text-3xl font-bold">{signup ? 'Create your account' : 'Sign in'}</h1>
                     <p className="mt-3 text-white/75">{signup ? 'Get ready to discover your next dive spot.' : 'Welcome back to Dive Spot Finder.'}</p>
-                    <form className="mt-8 space-y-5" noValidate onSubmit={submit}>
+                    {config.google && <>
+                        <div className="mt-8"><GoogleButton signup={signup} onCredential={google} /></div>
+                        <div className="mt-6 flex items-center gap-3 text-sm text-white/60" aria-hidden="true">
+                            <span className="h-px flex-1 bg-white/15" />or<span className="h-px flex-1 bg-white/15" />
+                        </div>
+                    </>}
+                    <form className={`${config.google ? 'mt-6' : 'mt-8'} space-y-5`} noValidate onSubmit={submit}>
                         {signup && field('firstName', 'First name', 'text', 'given-name')}
                         {signup && field('lastName', 'Last name', 'text', 'family-name')}
                         {field('email', 'Email', 'email', 'email')}

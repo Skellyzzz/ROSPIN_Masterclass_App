@@ -9,6 +9,15 @@ function required(name: keyof ImportMetaEnv): string {
     return value
 }
 
+function optional(name: keyof ImportMetaEnv): string | undefined {
+    return import.meta.env[name] || undefined
+}
+
+const googleClientId = optional('VITE_GOOGLE_CLIENT_ID')
+const googleVerifyUrl = optional('VITE_GOOGLE_VERIFY_URL')
+
 export const config = {
     apiUrl: required('VITE_API_URL').replace(/\/+$/, ''),
+    // Google sign-in shows only when both are set (see .env.example).
+    google: googleClientId && googleVerifyUrl ? { clientId: googleClientId, verifyUrl: googleVerifyUrl } : null,
 }
