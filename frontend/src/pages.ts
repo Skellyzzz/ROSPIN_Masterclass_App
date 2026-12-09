@@ -12,4 +12,7 @@ export const PAGES = {
     profile: '/profile',
     favourites: '/favourites',
     preferences: '/preferences',
+    forgotPassword: '/forgot-password',
+    resetPassword: '/reset-password',
+    verifyEmail: '/verify-email',
 } as const

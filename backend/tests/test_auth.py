@@ -16,7 +16,7 @@ from app.core.config import settings
 from app.core.security import password_hash
 from app.db.session import get_db
 from app.main import app
-from app.models import LoginFailure, User
+from app.models import EmailSend, LoginFailure, User
 
 
 @pytest.fixture
@@ -24,6 +24,7 @@ def client():
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     User.__table__.create(engine)
     LoginFailure.__table__.create(engine)
+    EmailSend.__table__.create(engine)
 
     def override_db():
         with Session(engine) as session:

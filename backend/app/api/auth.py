@@ -16,6 +16,7 @@ from app.core.security import DUMMY_HASH, create_access_token, password_hash
 from app.db.session import get_db
 from app.models import LoginFailure, User
 from app.schemas.auth import AccountDeletion, AuthResponse, Credentials, PasswordChange, ProfileUpdate, Registration, UserResponse
+from app.services.account_emails import send_verification
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 bearer = HTTPBearer(auto_error=False)
@@ -109,6 +110,7 @@ def register(data: Registration, db: Annotated[Session, Depends(get_db)]) -> Aut
             raise HTTPException(status.HTTP_409_CONFLICT, "Email already registered")
         raise
     db.refresh(user)
+    send_verification(db, user)  # best effort: a failed email does not undo the account
     return AuthResponse(user=UserResponse.model_validate(user), token=create_access_token(user))
 
 
@@ -128,6 +130,8 @@ def login(data: Credentials, request: Request, db: Annotated[Session, Depends(ge
         raise unauthorized("Invalid email or password")
     db.execute(delete(LoginFailure).where(LoginFailure.email == data.email))  # a success clears the count
     db.commit()
+    if settings.require_email_verification and not user.email_verified:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Confirm your email first: open the link we sent you.")
     return AuthResponse(user=UserResponse.model_validate(user), token=create_access_token(user))
 
 

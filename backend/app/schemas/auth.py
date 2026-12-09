@@ -58,6 +58,24 @@ class UserResponse(BaseModel):
     first_name: str
     last_name: str
     email: str
+    email_verified: bool = False
+
+
+class EmailOnly(BaseModel):
+    email: EmailStr
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        return value.lower()
+
+
+class LinkToken(BaseModel):
+    token: str = Field(min_length=1, max_length=4096)
+
+
+class PasswordReset(LinkToken):
+    new_password: str = Field(min_length=8, max_length=1024)
 
 
 class AuthResponse(BaseModel):

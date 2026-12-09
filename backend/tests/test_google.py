@@ -22,7 +22,7 @@ from sqlalchemy.pool import StaticPool
 from app.core.config import settings
 from app.db.session import get_db
 from app.main import app
-from app.models import Favorite, LoginFailure, User, UserPreferences
+from app.models import EmailSend, Favorite, LoginFailure, User, UserPreferences
 from google_verify import verify
 
 CLIENT_ID = "test-client.apps.googleusercontent.com"
@@ -89,7 +89,7 @@ def test_verifier_rejects_other_signatures_and_garbage():
 def client():
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     event.listen(engine, "connect", lambda conn, _: conn.execute("PRAGMA foreign_keys=ON"))
-    for model in (User, LoginFailure, Favorite, UserPreferences):
+    for model in (User, LoginFailure, EmailSend, Favorite, UserPreferences):
         model.__table__.create(engine)
 
     def override_db():
@@ -118,6 +118,7 @@ def test_first_sign_in_creates_the_account_then_finds_it(client):
     body = response.json()
     assert body["user"]["email"] == "ana.pop@gmail.com"
     assert (body["user"]["first_name"], body["user"]["last_name"]) == ("Ana", "Pop")
+    assert body["user"]["email_verified"] is True  # Google verified the address
     me = http.get("/api/auth/me", headers={"Authorization": f"Bearer {body['token']}"})
     assert me.status_code == 200
 
@@ -133,8 +134,11 @@ def test_first_sign_in_creates_the_account_then_finds_it(client):
 def test_links_an_account_made_with_a_password(client):
     http, engine = client
     data = {"first_name": "Ana", "last_name": "Pop", "email": "ana.pop@gmail.com", "password": "password123"}
-    user_id = http.post("/api/auth/register", json=data).json()["user"]["id"]
-    assert sign_in(http, assertion()).json()["user"]["id"] == user_id
+    registered = http.post("/api/auth/register", json=data).json()["user"]
+    assert registered["email_verified"] is False
+    linked = sign_in(http, assertion()).json()["user"]
+    assert linked["id"] == registered["id"]
+    assert linked["email_verified"] is True  # signing in with Google confirms the address
     # The password keeps working too.
     assert http.post("/api/auth/login", json={"email": data["email"], "password": data["password"]}).status_code == 200
 

@@ -13,6 +13,7 @@ import { AuthProvider, useAuth } from '@/auth/AuthContext'
 import ProtectedRoute from '@/auth/ProtectedRoute'
 import GuestRoute from '@/auth/GuestRoute'
 import { PAGES } from '@/pages'
+import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from '@/components/pages/AccountEmailPages'
 
 function Home() {
   const { user, loading } = useAuth()
@@ -26,6 +27,9 @@ export default function App() {
         <AuthProvider>
         <Routes>
           <Route path={PAGES.home} element={<Home />} />
+          <Route path={PAGES.forgotPassword} element={<ForgotPasswordPage />} />
+          <Route path={PAGES.resetPassword} element={<ResetPasswordPage />} />
+          <Route path={PAGES.verifyEmail} element={<VerifyEmailPage />} />
           <Route element={<GuestRoute />}>
           <Route path={PAGES.login} element={<LoginPage />} />
           <Route path={PAGES.signup} element={<SignUpPage />} />
