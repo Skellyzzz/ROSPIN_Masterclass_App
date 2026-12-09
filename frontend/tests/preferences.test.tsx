@@ -83,3 +83,15 @@ it('aborts its requests on unmount', async () => {
     unmount()
     expect(signals.every((signal) => signal?.aborted)).toBe(true)
 })
+
+it('can clear a chosen experience level', async () => {
+    load.mockResolvedValue({ level: 'beginner', max_height_m: null, max_walk_m: null })
+    save.mockImplementation(async (value) => value)
+    render(<PreferencesPage />)
+    expect(await screen.findByRole('radio', { name: /Beginner/ })).toBeChecked()
+    fireEvent.click(screen.getByRole('button', { name: 'Clear experience level' }))
+    expect(screen.getByRole('radio', { name: /Beginner/ })).not.toBeChecked()
+    expect(screen.queryByRole('button', { name: 'Clear experience level' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Save preferences' }))
+    await waitFor(() => expect(save).toHaveBeenCalledWith({ level: null, max_height_m: null, max_walk_m: null }))
+})
