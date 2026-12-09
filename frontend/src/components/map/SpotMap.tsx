@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom'
 import 'leaflet/dist/leaflet.css'
 
 import type { SpotFeature } from '@/api/types'
-import { loadMapLayers, OVERLAY_OPACITY, safetyColors, SEABED_CODE_KEYS, type MapLayer } from '@/components/map/mapLayers'
+import { ACTIVE_MAP_LAYER_STORAGE_KEY, getSavedMapLayerId, loadMapLayers, OVERLAY_OPACITY, safetyColors, saveMapLayerId, SEABED_CODE_KEYS, type MapLayer } from '@/components/map/mapLayers'
 import { PAGES } from '@/pages'
 
 function MapViewport({ spots }: { spots: SpotFeature[] }) {
@@ -93,7 +93,7 @@ export default function SpotMap({ spots, allSpots }: { spots: SpotFeature[]; all
     const { t } = useTranslation()
     const [basemap, setBasemap] = useState<'satellite' | 'osm'>('satellite')
     const [layers, setLayers] = useState<MapLayer[]>([])
-    const [activeLayerId, setActiveLayerId] = useState('')
+    const [activeLayerId, setActiveLayerId] = useState(getSavedMapLayerId)
 
     useEffect(() => {
         const controller = new AbortController()
@@ -102,6 +102,19 @@ export default function SpotMap({ spots, allSpots }: { spots: SpotFeature[]; all
         })
         return () => controller.abort()
     }, [])
+
+    useEffect(() => {
+        function syncLayer(event: StorageEvent) {
+            if (event.key === ACTIVE_MAP_LAYER_STORAGE_KEY) setActiveLayerId(event.newValue ?? '')
+        }
+        window.addEventListener('storage', syncLayer)
+        return () => window.removeEventListener('storage', syncLayer)
+    }, [])
+
+    function selectLayer(layerId: string) {
+        setActiveLayerId(layerId)
+        saveMapLayerId(layerId)
+    }
 
     const activeLayer = layers.find((layer) => layer.id === activeLayerId) ?? null
 
@@ -119,7 +132,7 @@ export default function SpotMap({ spots, allSpots }: { spots: SpotFeature[]; all
                             aria-label={t('map.layers')}
                             className="min-h-11 max-w-full"
                             value={activeLayerId}
-                            onChange={(event) => setActiveLayerId(event.target.value)}
+                            onChange={(event) => selectLayer(event.target.value)}
                         >
                             <option value="">{t('map.layerNone')}</option>
                             {layers.map((layer) => (

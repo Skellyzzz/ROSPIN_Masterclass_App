@@ -20,6 +20,13 @@ class Settings(BaseSettings):
     # Shared with the Google verifier function (google_verify/); unset means Google sign-in is off.
     google_assertion_secret: SecretStr | None = Field(default=None, min_length=32)
 
+    # Local Ollama is free to use; OpenAI remains available as an optional hosted provider.
+    ai_provider: Literal["ollama", "openai"] = "ollama"
+    ollama_base_url: str = "http://localhost:11434"
+    ollama_model: str = "qwen3.5:4b"
+    openai_api_key: SecretStr = SecretStr("")
+    openai_model: str = "gpt-4o-mini"
+
     @field_validator("google_assertion_secret", mode="before")
     @classmethod
     def empty_means_off(cls, value):
@@ -43,6 +50,7 @@ class Settings(BaseSettings):
         if self.email_mode == "smtp" and not (self.smtp_host and self.smtp_username and self.smtp_password.get_secret_value()):
             raise ValueError("EMAIL_MODE=smtp needs SMTP_HOST, SMTP_USERNAME and SMTP_PASSWORD")
         self.frontend_url = self.frontend_url.rstrip("/")
+        self.ollama_base_url = self.ollama_base_url.rstrip("/")
         return self
 
 
