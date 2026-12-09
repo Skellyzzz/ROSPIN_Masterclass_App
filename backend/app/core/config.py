@@ -1,5 +1,5 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 
 
 class Settings(BaseSettings):
@@ -15,6 +15,13 @@ class Settings(BaseSettings):
     jwt_secret: SecretStr = Field(min_length=32)
     # How long a login lasts. Tokens can be revoked (password change), so a working day is fine.
     jwt_access_token_minutes: int = Field(default=480, gt=0)
+    # Shared with the Google verifier function (google_verify/); unset means Google sign-in is off.
+    google_assertion_secret: SecretStr | None = Field(default=None, min_length=32)
+
+    @field_validator("google_assertion_secret", mode="before")
+    @classmethod
+    def empty_means_off(cls, value):
+        return value or None  # GOOGLE_ASSERTION_SECRET= (as in .env.example) turns Google sign-in off
 
 
 settings = Settings()

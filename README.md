@@ -98,11 +98,18 @@ Open <http://localhost:5173>. The API documentation is at <http://localhost:8000
 | `GET /api/health`, `GET /api/health/db` | Public | Health and PostGIS checks. |
 | `GET /api/spots`, `GET /api/spots/{spot_id}` | Public | GeoJSON spots and details. Each spot has an `area` (e.g. `east_coast`). The list supports `area`, `bbox`, `safety`, `difficulty_max`, `height_min` and `height_max`. |
 | `POST /api/auth/register`, `POST /api/auth/login` | Public | Register or log in and receive a bearer token. |
+| `POST /api/auth/google` | Public | Sign in or sign up with Google: takes the assertion from the Google verifier function (below) and returns a bearer token. An account with the same email is linked. |
 | `GET /api/auth/me`, `PATCH /api/auth/me` | Bearer token | Read the account or update its name. |
 | `DELETE /api/auth/me` | Bearer token | Delete the account with its favourites and preferences; body `{"password": ...}` confirms it. |
 | `POST /api/auth/change-password` | Bearer token | Change the account password. Signs out every other session and returns a new token for this one. |
 | `GET /api/favorites`, `PUT /api/favorites/{spot_id}`, `DELETE /api/favorites/{spot_id}` | Bearer token | The account's saved spots (newest first, same shape as `/api/spots`), save a spot, unsave it. |
 | `GET /api/preferences`, `PUT /api/preferences` | Bearer token | The account's `level` (`beginner`, `intermediate`, `advanced`), `max_height_m` and `max_walk_m` (from parking); `null` means no limit. `PUT` replaces all three. |
+
+### Google sign-in
+
+The API's Lambda runs inside the VPC with no internet, so it cannot fetch Google's signing keys to check a Google ID token. A second, small Lambda outside the VPC (`backend/google_verify/`, no database access) checks the token and answers with a 2-minute assertion signed with `GOOGLE_ASSERTION_SECRET`, which only the API accepts. Flow: Google button -> ID token -> verifier -> assertion -> `POST /api/auth/google` -> login token.
+
+Locally: set `GOOGLE_CLIENT_ID` and `GOOGLE_ASSERTION_SECRET` in `backend/.env`, `VITE_GOOGLE_CLIENT_ID` and `VITE_GOOGLE_VERIFY_URL=http://localhost:8001` in `frontend/.env`, and run the verifier from `backend` with `.\.venv\Scripts\python.exe -m google_verify.local`. Without these settings the Google button is hidden and the endpoint answers 503.
 
 Login tokens last 8 hours (`JWT_ACCESS_TOKEN_MINUTES`). After 5 wrong passwords for one email, or 20 from one address, within 15 minutes, login answers `429 Too Many Requests` until the oldest failure is 15 minutes old.
 

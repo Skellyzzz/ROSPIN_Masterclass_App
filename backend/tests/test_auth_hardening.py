@@ -113,7 +113,7 @@ def test_delete_account(client):
     assert http.request("DELETE", "/api/auth/me", json={"password": PASSWORD}).status_code == 401
     response = http.request("DELETE", "/api/auth/me", json={"password": "wrong"}, headers=ana)
     assert response.status_code == 400 and "wrong" not in response.text
-    assert http.request("DELETE", "/api/auth/me", json={}, headers=ana).status_code == 422
+    assert http.request("DELETE", "/api/auth/me", json={}, headers=ana).status_code == 400  # this account has a password
 
     assert http.request("DELETE", "/api/auth/me", json={"password": PASSWORD}, headers=ana).status_code == 204
     assert http.get("/api/auth/me", headers=ana).status_code == 401  # the token belongs to nobody now

@@ -121,7 +121,8 @@ def login(data: Credentials, request: Request, db: Annotated[Session, Depends(ge
             headers={"Retry-After": str(int(FAILURE_WINDOW.total_seconds()))},
         )
     user = db.scalar(select(User).where(User.email == data.email))
-    valid = password_hash.verify(data.password, user.password_hash if user else DUMMY_HASH)
+    stored = user.password_hash if user and user.password_hash else DUMMY_HASH  # same time either way
+    valid = password_hash.verify(data.password, stored) and stored is not DUMMY_HASH
     if user is None or not valid:
         record_failure(db, data.email, ip)
         raise unauthorized("Invalid email or password")
@@ -147,7 +148,7 @@ def update_me(data: ProfileUpdate, user: Annotated[User, Depends(current_user)],
 @password_router.post("/change-password", response_model=AuthResponse)
 def change_password(data: PasswordChange, user: Annotated[User, Depends(current_user)], db: Annotated[Session, Depends(get_db)]) -> AuthResponse:
     """Signs out every other session: their tokens stop working. The response carries a new token for this one."""
-    if not password_hash.verify(data.current_password, user.password_hash):
+    if not user.password_hash or not password_hash.verify(data.current_password, user.password_hash):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid credentials")
     user.password_hash = password_hash.hash(data.new_password)
     user.token_version += 1
@@ -158,8 +159,9 @@ def change_password(data: PasswordChange, user: Annotated[User, Depends(current_
 
 @password_router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
 def delete_account(data: AccountDeletion, user: Annotated[User, Depends(current_user)], db: Annotated[Session, Depends(get_db)]) -> None:
-    """Deletes the account for good, with its favourites and preferences. The password confirms it."""
-    if not password_hash.verify(data.password, user.password_hash):
+    """Deletes the account for good, with its favourites and preferences. The password confirms it
+    (accounts made with Google sign-in have no password: the sign-in token is enough)."""
+    if user.password_hash and not (data.password and password_hash.verify(data.password, user.password_hash)):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid credentials")
     db.delete(user)
     db.commit()

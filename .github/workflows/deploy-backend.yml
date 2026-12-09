@@ -1,12 +1,14 @@
-# Builds the API and uploads it to AWS Lambda on every push to the deploy branch that changes backend/.
+# Builds the API and the Google sign-in verifier and uploads them to AWS Lambda on every push to the deploy
+# branch that changes backend/.
 #
 # No AWS keys are stored: GitHub proves who it is with a short-lived OIDC token, and AWS lets this repo
-# and branch take on a role that can only update the one Lambda function.
+# and branch take on a role that can only update these Lambda functions.
 #
 # Settings live in the repository's Actions variables (Settings -> Secrets and variables -> Actions -> Variables):
 #   AWS_DEPLOY_ROLE_ARN    the IAM role GitHub takes on
 #   AWS_REGION             e.g. eu-north-1
 #   LAMBDA_FUNCTION_NAME   e.g. divespot-api
+#   GOOGLE_VERIFY_FUNCTION_NAME   e.g. divespot-google-verify (optional: without it that function is skipped)
 # Database changes (alembic upgrade head) and spot imports are not part of this: they are run by hand.
 name: Deploy backend to Lambda
 
@@ -36,9 +38,11 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Build lambda.zip
+      - name: Build the zips
         working-directory: backend
-        run: python scripts/build_lambda.py
+        run: |
+          python scripts/build_lambda.py
+          python scripts/build_lambda.py --function google-verify
 
       - uses: aws-actions/configure-aws-credentials@v6
         with:
@@ -56,3 +60,18 @@ jobs:
           url=$(aws lambda get-function-url-config --function-name "${{ vars.LAMBDA_FUNCTION_NAME }}" \
             --query FunctionUrl --output text)
           curl --fail --silent --show-error --retry 3 --retry-delay 5 "${url%/}/api/health/db"
+
+      - name: Upload the Google verifier
+        if: vars.GOOGLE_VERIFY_FUNCTION_NAME != ''
+        run: |
+          aws lambda update-function-code --function-name "${{ vars.GOOGLE_VERIFY_FUNCTION_NAME }}"             --zip-file fileb://backend/build/google-verify.zip --query 'LastModified' --output text
+          aws lambda wait function-updated-v2 --function-name "${{ vars.GOOGLE_VERIFY_FUNCTION_NAME }}"
+
+      - name: Check the live verifier
+        if: vars.GOOGLE_VERIFY_FUNCTION_NAME != ''
+        run: |
+          url=$(aws lambda get-function-url-config --function-name "${{ vars.GOOGLE_VERIFY_FUNCTION_NAME }}"             --query FunctionUrl --output text)
+          # A made-up token must be refused with 401: that proves the code and its packages load.
+          status=$(curl --silent --output /dev/null --write-out '%{http_code}' --retry 3 --retry-delay 5             -X POST -H 'Content-Type: application/json' -d '{"credential": "not-a-token"}' "$url")
+          echo "verifier answered $status"
+          test "$status" = 401

@@ -1,0 +1,4 @@
+# Packages the Google verifier function (google_verify/) needs on AWS Lambda. It is a separate function from
+# the API, outside the VPC, with no database: see google_verify/__init__.py. Versions come from requirements.txt.
+PyJWT
+cryptography
