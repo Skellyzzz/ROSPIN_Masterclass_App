@@ -21,6 +21,22 @@ const en = {
         expired: 'Your session has expired. Please sign in again.', failed: 'Something went wrong. Please try again.',
         favourites: 'Favourites', preferences: 'Preferences', comingSoon: 'Coming soon.', logout: 'Log out', created: 'Member since {{date}}',
     },
+    preferences: {
+        title: 'Preferences', subtitle: 'Customize your cliff jumping experience.',
+        loadError: 'Unable to load your saved preferences.', saved: 'Preferences saved.', saveError: 'Could not save your preferences. Please try again.', saving: 'Saving…', noLimit: 'No limit', clear: 'Clear',
+        experience: 'Experience level', beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced',
+        beginnerDescription: 'Starting out with cliff jumping.', intermediateDescription: 'Some cliff jumping experience.', advancedDescription: 'Experienced with cliff jumping.',
+        height: 'Maximum jump height', heightHelp: 'Range based on the currently available spots.',
+        walking: 'Maximum walking distance', walkingHelp: 'Distance from parking, in meters.',
+        save: 'Save preferences', loading: 'Loading spot heights…', error: 'Unable to load spot heights.', retry: 'Retry', empty: 'No spot heights available yet.', meters: '{{value}} m',
+    },
+    favorites: {
+        title: 'My Favorites', subtitle: 'Your collection of cliff jumping spots, all in one place.',
+        search: 'Search by spot ID or coordinates', filterSafety: 'Filter by safety', sort: 'Sort by', sortRecent: 'Recently added', sortName: 'Name A–Z', sortHeight: 'Height, highest first', sortDifficulty: 'Difficulty, easiest first',
+        total: 'Total favorites: {{total}}', emptyTitle: 'No favorites yet', emptyDescription: 'Save the cliff jumping spots you love and they will appear here.', explore: 'Explore spots', genericImage: 'Illustrative image, not this spot',
+        count: '{{shown}} of {{total}} favorites shown', error: 'Unable to load your favorites.', retry: 'Retry', empty: 'No favorites yet.', add: 'Add to favorites', saved: 'In your favorites', toggleError: 'Could not update your favorites. Please try again.', removeError: 'Could not remove {{spot}}. Please try again.', noMatches: 'No favorites match your search and filter.',
+        coordinates: 'Latitude {{lat}}, longitude {{lon}}', map: 'View on map', remove: 'Remove', detailsFor: 'View details for {{spot}}', mapFor: 'View {{spot}} on OpenStreetMap', removeFor: 'Remove {{spot}}', confirmRemove: 'Remove {{spot}} from your favorites?',
+    },
     dashboard: {
         overview: 'Your overview', welcomeBack: 'Welcome back, {{name}}', welcome: 'Welcome to DiveSpot',
         subtitle: 'Explore cliff jumping locations.', statistics: 'Summary statistics', totalSpots: 'Cliff jumping spots',

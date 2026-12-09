@@ -6,6 +6,7 @@ import { getSpot } from '@/api/spots'
 import type { SpotDetail } from '@/api/types'
 import { PAGES } from '@/pages'
 import SpotWaveForecast from '@/components/pages/SpotWaveForecast'
+import FavoriteButton from '@/components/spots/FavoriteButton'
 
 const PROTOTYPE_BASE_PATH = '/gis-prototype'
 const DEPTH_UNCERTAINTY_M = 2
@@ -78,7 +79,7 @@ export default function SpotDetailPage() {
         <Link className="inline-flex min-h-11 items-center text-aqua underline" to={PAGES.map}>{t('spotDetail.back')}</Link>
         {!valid ? <p role="alert">{t('spotDetail.invalid')}</p> : !current ? <p role="status">{t('common.loading')}</p> : current.error ?
             <div role="alert"><p>{current.error instanceof ApiError && current.error.status === 404 ? t('spotDetail.notFound') : t('spotDetail.error')}</p>{!(current.error instanceof ApiError && current.error.status === 404) && <button className="min-h-11 underline" type="button" onClick={() => setAttempt((value) => value + 1)}>{t('spotDetail.retry')}</button>}</div> : spot && <>
-            <header><h1 className="font-display text-3xl font-bold">{t('spotDetail.title', { id: spot.id })}</h1><p className="mt-2 text-lg">{t('spotDetail.verdict')}: <strong>{code('safety', spot.safety)}</strong></p><p className="text-sm text-white/60">{t('dataSources.label')}: {t('dataSources.analysis')}</p></header>
+            <header><h1 className="font-display text-3xl font-bold">{t('spotDetail.title', { id: spot.id })}</h1><p className="mt-2 text-lg">{t('spotDetail.verdict')}: <strong>{code('safety', spot.safety)}</strong></p><p className="text-sm text-white/60">{t('dataSources.label')}: {t('dataSources.analysis')}</p><div className="mt-4"><FavoriteButton key={spot.id} spotId={spot.id} /></div></header>
             <SpotWaveForecast latitude={spot.location[1]} longitude={spot.location[0]} facingDeg={spot.exposure.facing_deg} openMask={spot.exposure.open_mask} />
             <div role="tablist" aria-label={t('spotDetail.title', { id: spot.id })} className="flex flex-wrap gap-2 border-b border-white/20">{tabs.map((item, index) => <button key={item} ref={(element) => { refs.current[index] = element }} id={`spot-tab-${item}`} role="tab" type="button" aria-selected={tab === item} aria-controls={`spot-panel-${item}`} tabIndex={tab === item ? 0 : -1} onClick={() => setTab(item)} onKeyDown={(event) => onTabKey(event, index)} className={`min-h-11 rounded-t-lg px-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-aqua ${tab === item ? 'bg-aqua/20 text-aqua' : 'hover:bg-white/10'}`}>{t(`spotDetail.${item}`)}</button>)}</div>
             <div role="tabpanel" id={`spot-panel-${tab}`} aria-labelledby={`spot-tab-${tab}`} tabIndex={0}>

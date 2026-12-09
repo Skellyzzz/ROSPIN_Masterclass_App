@@ -7,7 +7,9 @@ import MapExplorerPage from '@/components/pages/MapExplorerPage'
 import SpotDetailPage from '@/components/pages/SpotDetailPage'
 import AuthenticatedLayout from '@/components/layout/AuthenticatedLayout'
 import DashboardPage from '@/components/pages/DashboardPage'
-import { NotFoundPage, PlaceholderPage } from '@/components/pages/AuthenticatedPages'
+import { NotFoundPage } from '@/components/pages/AuthenticatedPages'
+import FavoritesPage from '@/components/pages/FavoritesPage'
+import PreferencesPage from '@/components/pages/PreferencesPage'
 import ProfilePage from '@/components/pages/ProfilePage'
 import { AuthProvider, useAuth } from '@/auth/AuthContext'
 import ProtectedRoute from '@/auth/ProtectedRoute'
@@ -42,8 +44,8 @@ export default function App() {
               <Route path="/map" element={<MapExplorerPage />} />
               <Route path={PAGES.spot} element={<SpotDetailPage />} />
               <Route path={PAGES.profile} element={<ProfilePage />} />
-              <Route path={PAGES.favourites} element={<PlaceholderPage title="Favourites" />} />
-              <Route path={PAGES.preferences} element={<PlaceholderPage title="Preferences" />} />
+              <Route path={PAGES.favourites} element={<FavoritesPage />} />
+              <Route path={PAGES.preferences} element={<PreferencesPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Route>
           </Route>
