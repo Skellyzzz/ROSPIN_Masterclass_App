@@ -20,6 +20,22 @@ const ro: Messages = {
         expired: 'Sesiunea a expirat. Autentifică-te din nou.', failed: 'A apărut o eroare. Încearcă din nou.',
         favourites: 'Favorite', preferences: 'Preferințe', comingSoon: 'În curând.', logout: 'Deconectare', created: 'Membru din {{date}}',
     },
+    preferences: {
+        title: 'Preferințe', subtitle: 'Personalizează-ți experiența de sărituri de pe stânci.',
+        loadError: 'Preferințele salvate nu au putut fi încărcate.', saved: 'Preferințe salvate.', saveError: 'Preferințele nu au putut fi salvate. Încearcă din nou.', saving: 'Se salvează…', noLimit: 'Fără limită', clear: 'Șterge',
+        experience: 'Nivel de experiență', beginner: 'Începător', intermediate: 'Intermediar', advanced: 'Avansat',
+        beginnerDescription: 'La început în săriturile de pe stânci.', intermediateDescription: 'Cu ceva experiență în sărituri.', advancedDescription: 'Cu experiență în săriturile de pe stânci.',
+        height: 'Înălțimea maximă a saltului', heightHelp: 'Interval bazat pe locurile disponibile în prezent.',
+        walking: 'Distanța maximă de mers', walkingHelp: 'Distanța de la parcare, în metri.',
+        save: 'Salvează preferințele', loading: 'Se încarcă înălțimile…', error: 'Înălțimile nu au putut fi încărcate.', retry: 'Reîncearcă', empty: 'Nu există încă înălțimi disponibile.', meters: '{{value}} m',
+    },
+    favorites: {
+        title: 'Favoritele mele', subtitle: 'Păstrează la îndemână locurile tale preferate pentru sărituri.',
+        search: 'Caută după identificator sau coordonate', filterSafety: 'Filtrează după siguranță', sort: 'Sortează după', sortRecent: 'Adăugate recent', sortName: 'Nume A–Z', sortHeight: 'Înălțime, descrescător', sortDifficulty: 'Dificultate, de la ușor la greu',
+        total: 'Total favorite: {{total}}', emptyTitle: 'Nu ai încă favorite', emptyDescription: 'Explorează locuri pentru a descoperi zone de sărituri de pe stânci.', explore: 'Explorează locuri', genericImage: 'Imagine ilustrativă, nu a acestui loc',
+        count: '{{shown}} din {{total}} favorite afișate', error: 'Favoritele tale nu au putut fi încărcate.', retry: 'Reîncearcă', empty: 'Nu ai încă favorite.', add: 'Adaugă la favorite', saved: 'În favoritele tale', toggleError: 'Favoritele nu au putut fi actualizate. Încearcă din nou.', removeError: '{{spot}} nu a putut fi eliminat. Încearcă din nou.', noMatches: 'Niciun favorit nu corespunde căutării și filtrului.',
+        coordinates: 'Latitudine {{lat}}, longitudine {{lon}}', map: 'Vezi pe hartă', remove: 'Elimină', detailsFor: 'Vezi detaliile pentru {{spot}}', mapFor: 'Vezi {{spot}} pe OpenStreetMap', removeFor: 'Elimină {{spot}}', confirmRemove: 'Elimini {{spot}} din favorite?',
+    },
     dashboard: {
         overview: 'Prezentare generală', welcomeBack: 'Bine ai revenit, {{name}}', welcome: 'Bine ai venit la DiveSpot',
         subtitle: 'Explorează locuri pentru sărituri.', statistics: 'Statistici', totalSpots: 'Locuri pentru sărituri',

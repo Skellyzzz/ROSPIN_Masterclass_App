@@ -40,6 +40,8 @@ beforeEach(() => {
         : Response.json({ detail: 'Invalid or missing credentials' }, { status: 401 })
     }
     if (url.pathname === '/api/spots') return Response.json({ type: 'FeatureCollection', features: [spot] })
+    if (url.pathname === '/api/favorites') return Response.json({ type: 'FeatureCollection', features: [] })
+    if (url.pathname === '/api/preferences') return Response.json({ level: null, max_height_m: null, max_walk_m: null })
     return Response.json({ detail: `Unexpected request: ${url.pathname}` }, { status: 404 })
   }))
 })
@@ -79,12 +81,11 @@ describe('authenticated layout', () => {
     expect(link).toHaveAttribute('aria-current', 'page')
   })
 
-  it.each([['/favourites', 'Favourites'], ['/preferences', 'Preferences']])('shows the %s placeholder and highlights its link', async (route, title) => {
+  it.each([['/favourites', 'Favourites', 'My Favorites'], ['/preferences', 'Preferences', 'Preferences']])('shows the %s page and highlights its link', async (route, link, heading) => {
     renderApp(route)
-    expect(await screen.findByRole('heading', { name: title })).toBeVisible()
-    expect(screen.getByText('Coming soon.')).toBeVisible()
+    expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeVisible()
     const nav = screen.getByRole('navigation', { name: 'Main' })
-    expect(within(nav).getByRole('link', { name: title })).toHaveAttribute('aria-current', 'page')
+    expect(within(nav).getByRole('link', { name: link })).toHaveAttribute('aria-current', 'page')
   })
 
   it.each(['/spots', '/spots/123', '/water-quality', '/oil-spill'])('does not expose the removed page %s', async (route) => {

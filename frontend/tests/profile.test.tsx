@@ -71,7 +71,7 @@ it('validates and changes the password, retaining fields on failure and clearing
     let fail = true
     const fetchMock = setup((_path, init) => {
         if (init?.method !== 'POST') return Response.json(user)
-        return fail ? Response.json({ detail: 'Incorrect password' }, { status: 400 }) : new Response(null, { status: 204 })
+        return fail ? Response.json({ detail: 'Incorrect password' }, { status: 400 }) : Response.json({ user, token: 'new-token', token_type: 'bearer' })
     })
     const interaction = userEvent.setup()
     await screen.findByLabelText('Current password')
@@ -101,6 +101,7 @@ it('validates and changes the password, retaining fields on failure and clearing
     fail = false
     await interaction.click(button)
     expect(await screen.findByText('Password changed.')).toBeVisible()
+    expect(sessionStorage.getItem('access_token')).toBe('new-token') // the old token no longer works
     expect(screen.getByLabelText('Current password')).toHaveValue('')
     expect(screen.getByLabelText('New password')).toHaveValue('')
     expect(screen.getByLabelText('Confirm new password')).toHaveValue('')

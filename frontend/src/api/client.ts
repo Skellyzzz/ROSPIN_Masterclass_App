@@ -62,15 +62,18 @@ export async function apiPost<T>(path: string, data: unknown): Promise<T> {
     return (await response.json()) as T
 }
 
-export async function apiAuthenticated<T>(path: string, method: 'POST' | 'PATCH', data: unknown, token: string): Promise<T> {
+/** A request with the login token. data undefined = no body (GET, DELETE). */
+export async function apiAuthenticated<T>(path: string, method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', data: unknown, token: string, signal?: AbortSignal): Promise<T> {
     let response: Response
     try {
         response = await fetch(config.apiUrl + path, {
             method,
+            signal,
             headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-            body: JSON.stringify(data),
+            body: data === undefined ? undefined : JSON.stringify(data),
         })
-    } catch {
+    } catch (err) {
+        if (signal?.aborted) throw err
         throw new ApiError(`Could not reach the API at ${config.apiUrl}`, null)
     }
     if (!response.ok) {
@@ -79,4 +82,11 @@ export async function apiAuthenticated<T>(path: string, method: 'POST' | 'PATCH'
     }
     if (response.status === 204) return undefined as T
     return await response.json() as T
+}
+
+/** The signed-in user's login token; ApiError 401 if there is none. */
+export function sessionToken(): string {
+    const value = sessionStorage.getItem('access_token')
+    if (!value) throw new ApiError('Your session has expired. Please sign in again.', 401)
+    return value
 }
