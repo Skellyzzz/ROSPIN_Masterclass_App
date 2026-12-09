@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { apiAuthenticated } from '@/api/client'
 import { useAuth, type AuthResult, type AuthUser } from '@/auth/AuthContext'
 import { PAGES } from '@/pages'
+import DeleteAccount from '@/components/auth/DeleteAccount'
 
 type Field = 'firstName' | 'lastName' | 'currentPassword' | 'newPassword' | 'confirmPassword'
 type PasswordField = 'currentPassword' | 'newPassword' | 'confirmPassword'
@@ -135,6 +136,7 @@ export default function ProfilePage() {
                 <button className={`${buttonClass} w-full sm:w-auto`} disabled={profileLoading} type="submit">{t(profileLoading ? 'profile.saving' : 'profile.save')}</button>
             </form>
             <div className="min-w-0 space-y-6">
+                {user?.has_password !== false && <>
                 <form noValidate onSubmit={changePassword} aria-labelledby="security-heading" className={`${cardClass} space-y-5`}>
                     <div className="flex items-center gap-3 border-b border-white/10 pb-4">
                         <span className="rounded-xl bg-aqua/10 p-3 text-aqua"><ShieldCheck size={20} aria-hidden="true" /></span>
@@ -146,10 +148,12 @@ export default function ProfilePage() {
                     {passwordMessage && <p role={passwordSuccess ? 'status' : 'alert'}>{passwordMessage}</p>}
                     <button className={`${buttonClass} w-full sm:w-auto`} disabled={passwordLoading} type="submit">{t(passwordLoading ? 'profile.saving' : 'profile.changePassword')}</button>
                 </form>
+                </>}
                 <section aria-labelledby="logout-heading" className={`${cardClass} flex flex-wrap items-center justify-between gap-4`}>
                     <h2 id="logout-heading" className="font-display text-xl font-bold">{t('profile.logout')}</h2>
                     <button type="button" className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/30 px-5 py-3 font-semibold text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aqua sm:w-auto" onClick={signOut}><LogOut size={18} aria-hidden="true" />{t('profile.logout')}</button>
                 </section>
+                <DeleteAccount className={cardClass} />
             </div>
         </div>
     </section>

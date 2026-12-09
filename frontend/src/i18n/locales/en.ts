@@ -10,7 +10,7 @@ const en = {
         error: 'Something went wrong: {{message}}',
     },
     profile: {
-        title: 'Profile', personalDetails: 'Personal details', firstName: 'First name', lastName: 'Last name', email: 'Email',
+        title: 'Profile', deleteTitle: 'Delete account', deleteWarning: 'This deletes your account, your favourites and your preferences. It cannot be undone.', deleteButton: 'Delete my account', deletePassword: 'Enter your password to confirm', deleteConfirm: 'Are you sure? This cannot be undone.', deleteForever: 'Delete forever', deleteWrongPassword: 'Incorrect password.', cancel: 'Cancel', personalDetails: 'Personal details', firstName: 'First name', lastName: 'Last name', email: 'Email',
         save: 'Save changes', saving: 'Please wait…', updated: 'Profile updated.', changePassword: 'Change password',
         currentPassword: 'Current password', newPassword: 'New password', confirmPassword: 'Confirm new password',
         passwordChanged: 'Password changed.', nameRequired: 'Enter your name.', nameLength: 'Use at most 100 characters.',

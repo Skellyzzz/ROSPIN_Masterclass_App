@@ -48,6 +48,7 @@ def test_registration_duplicate_and_login(client):
     assert body["user"]["first_name"] == "Ana"
     assert body["token_type"] == "bearer"
     assert "password_hash" not in body["user"]
+    assert body["user"]["has_password"] is True
     with Session(engine) as session:
         user = session.scalar(select(User))
         assert user.password_hash != data["password"]
