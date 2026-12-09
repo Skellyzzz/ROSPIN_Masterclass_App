@@ -23,7 +23,7 @@ const en = {
     },
     preferences: {
         title: 'Preferences', subtitle: 'Customize your cliff jumping experience.',
-        loadError: 'Unable to load your saved preferences.', saved: 'Preferences saved.', saveError: 'Could not save your preferences. Please try again.', saving: 'Saving…', noLimit: 'No limit', clear: 'Clear',
+        loadError: 'Unable to load your saved preferences.', saved: 'Preferences saved.', saveError: 'Could not save your preferences. Please try again.', saving: 'Saving…', noLimit: 'No limit', clear: 'Clear', clearLevel: 'Clear experience level',
         experience: 'Experience level', beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced',
         beginnerDescription: 'Starting out with cliff jumping.', intermediateDescription: 'Some cliff jumping experience.', advancedDescription: 'Experienced with cliff jumping.',
         height: 'Maximum jump height', heightHelp: 'Range based on the currently available spots.',

@@ -22,7 +22,7 @@ const ro: Messages = {
     },
     preferences: {
         title: 'Preferințe', subtitle: 'Personalizează-ți experiența de sărituri de pe stânci.',
-        loadError: 'Preferințele salvate nu au putut fi încărcate.', saved: 'Preferințe salvate.', saveError: 'Preferințele nu au putut fi salvate. Încearcă din nou.', saving: 'Se salvează…', noLimit: 'Fără limită', clear: 'Șterge',
+        loadError: 'Preferințele salvate nu au putut fi încărcate.', saved: 'Preferințe salvate.', saveError: 'Preferințele nu au putut fi salvate. Încearcă din nou.', saving: 'Se salvează…', noLimit: 'Fără limită', clear: 'Șterge', clearLevel: 'Șterge nivelul de experiență',
         experience: 'Nivel de experiență', beginner: 'Începător', intermediate: 'Intermediar', advanced: 'Avansat',
         beginnerDescription: 'La început în săriturile de pe stânci.', intermediateDescription: 'Cu ceva experiență în sărituri.', advancedDescription: 'Cu experiență în săriturile de pe stânci.',
         height: 'Înălțimea maximă a saltului', heightHelp: 'Interval bazat pe locurile disponibile în prezent.',

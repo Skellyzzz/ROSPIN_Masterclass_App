@@ -77,7 +77,7 @@ export default function PreferencesPage() {
     return <form noValidate onSubmit={save} className="mx-auto max-w-7xl space-y-6">
         <header><h1 className="font-display text-3xl font-bold sm:text-4xl">{t('preferences.title')}</h1><p className="mt-2 text-white/80">{t('preferences.subtitle')}</p></header>
         <section className={card} aria-labelledby="experience-heading">
-            <h2 id="experience-heading" className="font-display text-xl font-bold">{t('preferences.experience')}</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2"><h2 id="experience-heading" className="font-display text-xl font-bold">{t('preferences.experience')}</h2>{level !== null && <button type="button" aria-label={t('preferences.clearLevel')} className={`min-h-11 rounded-lg px-3 text-aqua underline ${focus}`} onClick={() => change(setLevel)(null)}>{t('preferences.clear')}</button>}</div>
             <div role="radiogroup" aria-labelledby="experience-heading" className="mt-4 grid gap-3 md:grid-cols-3">
                 {levels.map(({ id, icon: Icon }) => <label key={id} className={`relative flex min-h-24 cursor-pointer gap-4 rounded-xl border p-4 transition-colors hover:bg-white/10 ${level === id ? 'border-aqua bg-aqua/10' : 'border-white/20 bg-white/5'}`}>
                     <input type="radio" name="experience" value={id} checked={level === id} onChange={() => change(setLevel)(id)} className="mt-1 h-5 w-5 accent-aqua" />
