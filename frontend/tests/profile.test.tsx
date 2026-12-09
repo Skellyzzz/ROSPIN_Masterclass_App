@@ -158,3 +158,32 @@ it('shows the creation date when supplied by the API', async () => {
     setup(() => Response.json({ ...user, created_at: '2025-01-02' }))
     expect(await screen.findByText('Member since 2025-01-02')).toBeVisible()
 })
+it('deletes a password account after the password, then signs out', async () => {
+    const fetchMock = setup((_path, init) => init?.method === 'DELETE'
+        ? (JSON.parse(String(init.body)).password === 'right-password' ? new Response(null, { status: 204 }) : Response.json({ detail: 'Invalid credentials' }, { status: 400 }))
+        : Response.json({ ...user, has_password: true }))
+    const interaction = userEvent.setup()
+    await interaction.click(await screen.findByRole('button', { name: 'Delete my account' }))
+    await interaction.type(screen.getByLabelText('Enter your password to confirm'), 'wrong')
+    await interaction.click(screen.getByRole('button', { name: 'Delete forever' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Incorrect password.')
+    await interaction.clear(screen.getByLabelText('Enter your password to confirm'))
+    await interaction.type(screen.getByLabelText('Enter your password to confirm'), 'right-password')
+    await interaction.click(screen.getByRole('button', { name: 'Delete forever' }))
+    await waitFor(() => expect(window.location.pathname).toBe('/login'))
+    expect(sessionStorage.getItem('access_token')).toBeNull()
+    const deletes = fetchMock.mock.calls.filter(([, init]) => init?.method === 'DELETE')
+    expect(new Headers(deletes[1][1]?.headers).get('Authorization')).toBe(`Bearer ${token}`)
+})
+
+it('lets a Google account delete without a password and hides change password', async () => {
+    const fetchMock = setup((_path, init) => init?.method === 'DELETE' ? new Response(null, { status: 204 }) : Response.json({ ...user, has_password: false }))
+    const interaction = userEvent.setup()
+    await interaction.click(await screen.findByRole('button', { name: 'Delete my account' }))
+    expect(screen.queryByLabelText('Current password')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Enter your password to confirm')).not.toBeInTheDocument()
+    await interaction.click(screen.getByRole('button', { name: 'Delete forever' }))
+    await waitFor(() => expect(window.location.pathname).toBe('/login'))
+    const [, init] = fetchMock.mock.calls.find(([, init]) => init?.method === 'DELETE')!
+    expect(JSON.parse(String(init?.body))).toEqual({})
+})

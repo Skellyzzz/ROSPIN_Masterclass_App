@@ -119,6 +119,7 @@ def test_first_sign_in_creates_the_account_then_finds_it(client):
     assert body["user"]["email"] == "ana.pop@gmail.com"
     assert (body["user"]["first_name"], body["user"]["last_name"]) == ("Ana", "Pop")
     assert body["user"]["email_verified"] is True  # Google verified the address
+    assert body["user"]["has_password"] is False  # so the site asks no password to delete it
     me = http.get("/api/auth/me", headers={"Authorization": f"Bearer {body['token']}"})
     assert me.status_code == 200
 

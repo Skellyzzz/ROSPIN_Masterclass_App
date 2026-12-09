@@ -11,6 +11,9 @@ export class ApiError extends Error {
     }
 }
 
+// Shown to users: no addresses or other technical detail.
+const UNREACHABLE = 'Could not reach the server. Check your connection and try again.'
+
 type QueryValue = string | number | undefined
 
 /** GET a JSON response from the backend. Undefined query values are left out. */
@@ -29,7 +32,7 @@ export async function apiGet<T>(
         response = await fetch(url, { signal, headers: { Accept: 'application/json' } })
     } catch (err) {
         if (signal?.aborted) throw err // the caller cancelled: not an API problem
-        throw new ApiError(`Could not reach the API at ${config.apiUrl}`, null)
+        throw new ApiError(UNREACHABLE, null)
     }
 
     if (!response.ok) {
@@ -50,7 +53,7 @@ export async function apiPost<T>(path: string, data: unknown): Promise<T> {
             body: JSON.stringify(data),
         })
     } catch {
-        throw new ApiError(`Could not reach the API at ${config.apiUrl}`, null)
+        throw new ApiError(UNREACHABLE, null)
     }
 
     if (!response.ok) {
@@ -74,7 +77,7 @@ export async function apiAuthenticated<T>(path: string, method: 'GET' | 'POST' |
         })
     } catch (err) {
         if (signal?.aborted) throw err
-        throw new ApiError(`Could not reach the API at ${config.apiUrl}`, null)
+        throw new ApiError(UNREACHABLE, null)
     }
     if (!response.ok) {
         const body = await response.json().catch(() => null)

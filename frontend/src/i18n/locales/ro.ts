@@ -9,7 +9,7 @@ const ro: Messages = {
         error: 'A apărut o eroare: {{message}}',
     },
     profile: {
-        title: 'Profil', personalDetails: 'Date personale', firstName: 'Prenume', lastName: 'Nume', email: 'Email',
+        title: 'Profil', deleteTitle: 'Șterge contul', deleteWarning: 'Îți șterge contul, favoritele și preferințele. Acțiunea nu poate fi anulată.', deleteButton: 'Șterge-mi contul', deletePassword: 'Introdu parola pentru confirmare', deleteConfirm: 'Sigur? Acțiunea nu poate fi anulată.', deleteForever: 'Șterge definitiv', deleteWrongPassword: 'Parolă incorectă.', cancel: 'Anulează', personalDetails: 'Date personale', firstName: 'Prenume', lastName: 'Nume', email: 'Email',
         save: 'Salvează modificările', saving: 'Așteaptă…', updated: 'Profil actualizat.', changePassword: 'Schimbă parola',
         currentPassword: 'Parola actuală', newPassword: 'Parola nouă', confirmPassword: 'Confirmă parola nouă',
         passwordChanged: 'Parolă schimbată.', nameRequired: 'Introdu numele.', nameLength: 'Folosește cel mult 100 de caractere.',

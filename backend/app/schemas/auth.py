@@ -59,6 +59,7 @@ class UserResponse(BaseModel):
     last_name: str
     email: str
     email_verified: bool = False
+    has_password: bool = True
 
 
 class EmailOnly(BaseModel):

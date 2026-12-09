@@ -7,6 +7,7 @@ export type AuthUser = {
     last_name: string
     email: string
     email_verified?: boolean
+    has_password?: boolean
     created_at?: string
 }
 
