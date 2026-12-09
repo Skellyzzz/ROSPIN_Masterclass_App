@@ -49,6 +49,17 @@ const ro: Messages = {
         heightValue: 'Înălțime: {{height}} m',
         details: 'Vezi detaliile locului',
         layers: 'Straturi hartă',
+        layerNone: 'Fără strat',
+        layerLegend: 'Legendă strat',
+        hideLayer: 'Ascunde stratul',
+        layerNames: {
+            estimated_depth: 'Adâncime estimată a apei',
+            turbidity: 'Turbiditatea apei',
+            foam_frequency: 'Frecvența spumei vara',
+            seabed_type: 'Tipul habitatului marin',
+            wave_exposure: 'Expunerea la valuri vara',
+            sentinel2: 'Turbiditate Sentinel-2 vara',
+        },
     },
     spotDetail: {
         invalid: 'Identificatorul locului lipsește sau este invalid.', notFound: 'Locul nu a fost găsit.', error: 'Locul nu poate fi încărcat.', retry: 'Reîncearcă', back: 'Înapoi la hartă', title: 'Locul {{id}}', verdict: 'Verdict', reasons: 'Motive principale', noReasons: 'Nu sunt raportate motive.', height: 'Înălțime', depth: 'Adâncime estimată', required: 'Adâncime necesară', unavailable: 'Indisponibil', jump: 'Salt', water: 'Apă', exitSwim: 'Ieșire și înot', conditions: 'Condiții', view3d: 'Vizualizare 3D', iframeTitle: 'Prototip 3D al locului', iframeFallback: 'Dacă prototipul nu se încarcă, deschide-l într-o filă nouă.', openPrototype: 'Deschide prototipul', prototypeHint: 'Selectează locul pe harta prototipului pentru a deschide vizualizarea 3D.', warning: 'Doar pentru preselecție: adâncimea estimată poate avea o eroare de 1–3 m. Verifică întotdeauna la fața locului.', difficulty: 'Dificultate', clearance: 'Distanță de siguranță', runUp: 'Elan', faceAngle: 'Unghiul peretelui', ledge: 'Înălțimea pragului', crevasse: 'Crăpătură în spate', yes: 'Da', no: 'Nu', seabed: 'Fundul mării', visibility: 'Vizibilitatea fundului', turbidity: 'Turbiditate', chlorophyll: 'Clorofilă', exitType: 'Tipul ieșirii', distance: 'Distanța de înot', exposure: 'Expunere', calm: 'Zile calme vara', facing: 'Orientare', months: 'Cele mai bune luni', noMonths: 'Indisponibil',

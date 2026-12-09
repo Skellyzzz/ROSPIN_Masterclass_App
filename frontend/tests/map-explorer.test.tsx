@@ -18,9 +18,48 @@ vi.mock('react-leaflet', () => {
     <div data-testid="marker" data-position={JSON.stringify(center)}>{children}</div>
   const Popup = ({ children }: { children: ReactNode }) => <div>{children}</div>
   const LayersControl = Object.assign(({ children }: { children: ReactNode }) => <div data-testid="layers">{children}</div>, { Overlay: Popup })
+  const ImageOverlay = ({ url, bounds, opacity }: { url: string, bounds: unknown, opacity?: number }) =>
+    <div data-testid="image-overlay" data-url={url} data-bounds={JSON.stringify(bounds)} data-opacity={String(opacity ?? '')} />
   const TileLayer = ({ url, attribution }: { url: string, attribution: string }) => <div data-testid="tiles" data-url={url} data-attribution={attribution} />
-  return { MapContainer, Marker, CircleMarker: Marker, Popup, LayersControl, TileLayer, useMap: () => map }
+  return { MapContainer, Marker, CircleMarker: Marker, Popup, LayersControl, ImageOverlay, TileLayer, useMap: () => map }
 })
+
+const manifest = {
+  version: 1,
+  crs: 'EPSG:4326',
+  layers: [
+    {
+      id: 'estimated_depth',
+      name: 'Estimated Water Depth (m)',
+      url: 'layers/estimated_depth.png',
+      bounds: [[39.482038, 3.274543], [39.513421, 3.322812]],
+      legend: {
+        type: 'gradient',
+        unit: 'm',
+        min: 0,
+        max: 20,
+        stops: [
+          { value: 0, color: '#ffffd9', label: '0 m' },
+          { value: 10, color: '#40b5c4', label: '10 m' },
+          { value: 20, color: '#081d58', label: '20 m' },
+        ],
+      },
+    },
+    {
+      id: 'seabed_type',
+      name: 'Seabed Habitat Type',
+      url: 'layers/seabed_type.png',
+      bounds: [[39.488216, 3.290719], [39.506264, 3.302422]],
+      legend: {
+        type: 'categorical',
+        items: [
+          { code: 1, color: '#f3e6a8', label: 'Sand' },
+          { code: 3, color: '#2e7d32', label: 'Posidonia' },
+        ],
+      },
+    },
+  ],
+}
 
 const spots: SpotCollection = {
   type: 'FeatureCollection',
@@ -38,6 +77,7 @@ function renderMap() {
 beforeEach(async () => {
   vi.resetAllMocks()
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false }))
   await i18n.changeLanguage('en')
   api.getSpots.mockResolvedValue(spots)
 })
@@ -126,6 +166,40 @@ describe('map explorer', () => {
     await screen.findAllByTestId('marker')
     expect(screen.queryByText('Map layers')).not.toBeInTheDocument()
     expect(screen.queryByTestId('layers')).not.toBeInTheDocument()
+  })
+
+  it('loads layers.json, toggles one ImageOverlay at a time, and updates the dynamic legend', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => manifest }))
+    const user = userEvent.setup()
+    renderMap()
+    await screen.findAllByTestId('marker')
+
+    const layerSelect = await screen.findByLabelText('Map layers')
+    expect(screen.queryByTestId('image-overlay')).not.toBeInTheDocument()
+    expect(screen.queryByRole('complementary', { name: 'Overlay legend' })).not.toBeInTheDocument()
+
+    await user.selectOptions(layerSelect, 'estimated_depth')
+    const overlays = screen.getAllByTestId('image-overlay')
+    expect(overlays).toHaveLength(1)
+    expect(overlays[0]).toHaveAttribute('data-url', '/gis-prototype/layers/estimated_depth.png')
+    expect(overlays[0]).toHaveAttribute('data-bounds', JSON.stringify(manifest.layers[0].bounds))
+    expect(overlays[0]).toHaveAttribute('data-opacity', '0.75')
+
+    const legend = screen.getByRole('complementary', { name: 'Overlay legend' })
+    expect(within(legend).getByText('Estimated water depth')).toBeVisible()
+    expect(within(legend).getByText('0 m')).toBeVisible()
+    expect(within(legend).getByText('20 m')).toBeVisible()
+
+    await user.selectOptions(layerSelect, 'seabed_type')
+    const nextOverlays = screen.getAllByTestId('image-overlay')
+    expect(nextOverlays).toHaveLength(1)
+    expect(nextOverlays[0]).toHaveAttribute('data-url', '/gis-prototype/layers/seabed_type.png')
+    expect(within(legend).getByText('Seabed habitat type')).toBeVisible()
+    expect(within(legend).getByText('Posidonia')).toBeVisible()
+
+    await user.click(within(legend).getByRole('button', { name: 'Hide overlay' }))
+    expect(screen.queryByTestId('image-overlay')).not.toBeInTheDocument()
+    expect(screen.queryByRole('complementary', { name: 'Overlay legend' })).not.toBeInTheDocument()
   })
 
   it('defaults to satellite and switches to OpenStreetMap with attribution', async () => {
