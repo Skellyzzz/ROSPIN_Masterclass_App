@@ -1,6 +1,7 @@
 # Dive Spot Finder – produse din date (Mallorca, zona de test)
 
 Zona de test: coasta de est a Mallorcăi (~39.50°N, 3.30°E), 1 × 2 km acoperiți de LiDAR, 4.1 × 3.5 km acoperiți de Planet.
+Acest fișier descrie zona de test (`east_coast`, rezultate în `outputs/`). Celelalte zone (acum `porto_cristo`) au aceleași produse în `outputs/areas/<zona>/`; vezi `../README.md`, secțiunile „Areas” și „Results per area”.
 Proiect QGIS: `../cliff_dive_spot_finder.qgz`. Totul se poate regenera cu scripturile din `../scripts/`, rulate în ordinea de mai jos (din consola Python a QGIS):
 
 1. `water_products.py` – produsele de apă din Planet
@@ -11,7 +12,7 @@ Proiect QGIS: `../cliff_dive_spot_finder.qgz`. Totul se poate regenera cu script
 6. `seabed_type.py` – tipul fundului din harta bionomică GOIB. Poligoanele se descarcă o singură dată din serviciul REST IDEIB; vezi antetul scriptului.
 7. `cliff_analysis.py` – analiza stâncilor din LiDAR și punctele de săritură
 8. `wave_exposure.py` – expunerea la valuri (istoric Open-Meteo + forma coastei). Rulează **după** `cliff_analysis.py`, pentru că adaugă câmpuri în același GeoPackage.
-9. `osm_access.py` – accesul din OpenStreetMap. Datele vin din `outputs/osm/access_raw.json`, interogarea Overpass e în README la „Acces”. Rulează tot după `cliff_analysis.py`.
+9. `osm_access.py` – accesul din OpenStreetMap. Datele vin din `outputs/osm/access_raw.json`, descărcat o singură dată pe zonă cu `fetch_osm_access.py` (Overpass API). Rulează tot după `cliff_analysis.py`.
 10. `s2_timeseries.py` – statistici Sentinel-2 2018–2026 (în `.venv-icesat2`, are nevoie de `rasterio`)
 11. `export_app.py` – exportă punctele pentru aplicația web (`outputs/webapp/`)
 11b. `export_tiles.py` – datele 3D ale aplicației, în dale comune de 50 m (în `.venv-icesat2`, are nevoie de `laspy[lazrs]`, `scipy` și `pillow`; ~30 s). Rulează după pașii 7–9, pentru că citește punctele și traseele de înot din `cliff_spots.gpkg`.
@@ -26,9 +27,9 @@ DTM-ul (`lidar/dtm_1m.tif`) și rasterele `ground_z_bin` / `water_z_bin` au fost
 | Sursă | Ce conține |
 |---|---|
 | PNOA LiDAR 2024 (IGN), 2 foi `525-4372`, `525-4373` | ~15 milioane de puncte, clase ASPRS (2 sol, 9 apă), RGB+NIR, cote ortometrice (≈ nivelul mării) |
-| PlanetScope SuperDove 8 benzi SR + UDM2 | 24 sep 2026 (2 scene, mozaic), 14 oct 2026 (26% nori), 22 oct 2026 (acoperire 41%, sclipire a soarelui) |
+| PlanetScope SuperDove 8 benzi SR + UDM2 | 28 aug 2024, 31 aug 2025, 30 aug 2026 (aceleași date pentru ambele zone; la `porto_cristo`, 31 aug 2025 e un mozaic din 2 cadre) |
 | Ortofoto PNOA (IGN), WMS `pnoa-ma` | fotografii aeriene din avion, 25 cm, zbor din mai 2024 (nu e „true ortho”: pereții înalți apar ușor aplecați) |
-| ICESat-2 ATL24 v007 (NASA), prin serviciul public SlideRule | 2.519 fotoni de fund din 51 de granule (2018–2026); după filtrare (confidence ≥ 0.75, fără flag de calitate, pe apă) rămân 1.624 de fotoni, adică 1.225 de eșantioane pixel × trecere din 22 de treceri |
+| ICESat-2 ATL24 v007 (NASA), prin SlideRule (din 2026 cere autentificare: `SLIDERULE_GITHUB_TOKEN`) | `east_coast`: 2.519 fotoni de fund (2018–2026); după filtrare (confidence ≥ 0.75, fără flag de calitate, pe apă) rămân 1.326 de eșantioane pixel × trecere din 26 de treceri. `porto_cristo`: 10.344 de fotoni, 3.593 de eșantioane din 70 de treceri |
 
 ## Produse
 
@@ -46,7 +47,7 @@ DTM-ul (`lidar/dtm_1m.tif`) și rasterele `ground_z_bin` / `water_z_bin` au fost
 | `safety` / `safety_txt` | 1 Promițător, 2 Atenție – verifică, 3 Nesigur |
 | `issues` | motivele clasificării, în text |
 | `bottom_class` / `bottom_txt` | tipul fundului în zona de aterizare (cel mai riscant caz observat) |
-| `depth_est_m` | adâncimea **conservatoare** calibrată cu ICESat-2: percentila 10 din zona de aterizare minus eroarea modelului în apa < 10 m. Pentru apă optic adâncă se pune 17.4 m (limita inferioară măsurată de ICESat-2). |
+| `depth_est_m` | adâncimea **conservatoare** calibrată cu ICESat-2: percentila 10 din zona de aterizare minus eroarea modelului în apa < 10 m. Pentru apă optic adâncă se pune percentila 5 a adâncimilor ICESat-2 de acolo (`calibration_report.json`: 15.9 m la `east_coast`, 10.1 m la `porto_cristo`). |
 | `depth_cal_m` | adâncimea calibrată tipică (mediana din zonă, fără marjă) |
 | `depth_read_offshore_m` | la câți metri de perete a putut fi citită apa din satelit |
 | `rocks_landing_m2` | stânci emerse în culoarul de intrare (8 m în larg, ±3 m lateral) |
@@ -143,7 +144,7 @@ Interfața e gândită pentru telefon. Harta ocupă tot ecranul, iar filtrele ș
 
 Curba săriturii e o parabolă de la buză la punctul de intrare, cu o viteză verticală inițială de 1.5 m/s (o desprindere tipică) și g = 9.81 m/s². Rezistența aerului e ignorată, neglijabilă la aceste înălțimi. Ex.: 9.3 m → 1.5 s, ~50 km/h; 22.8 m → 2.3 s, ~77 km/h.
 
-**Stocarea în dale** (`webapp/tiles/`, din `export_tiles.py`). Datele 3D sunt stocate **o singură dată**, în dale de 50 m aliniate la grila EPSG:25831. Se exportă doar dalele atinse de vreo machetă: 258 de dale, 40 MB în total (948 de fișiere). Fiecare machetă cere doar dalele din cercul ei și le asamblează pe loc într-un singur model (o grilă de cote, o textură, un set de puncte), deci fără cusături.
+**Stocarea în dale** (`webapp/tiles/`, din `export_tiles.py`). Datele 3D sunt stocate **o singură dată**, în dale de 50 m aliniate la grila EPSG:25831. Se exportă doar dalele atinse de vreo machetă: la `east_coast` 272 de dale, 43 MB (998 de fișiere); la `porto_cristo` 1.312 dale, 173 MB (4.400 de fișiere, în `tiles/porto_cristo/`, care nu e în git). Fiecare machetă cere doar dalele din cercul ei și le asamblează pe loc într-un singur model (o grilă de cote, o textură, un set de puncte), deci fără cusături.
 
 Punctele vecine refolosesc dalele deja descărcate. Exemplu măsurat: macheta #69 (raza ~100 m) a cerut 56 de fișiere, 788 KB. Punctul vecin #93, la 29 m distanță, a mai cerut doar 20 de fișiere noi, 233 KB.
 
@@ -166,7 +167,7 @@ Pentru o zonă mult mai mare (toată coasta), pasul următor ar fi niveluri de d
 
 **Modelul 3D texturat** are două părți:
 - **Uscatul** e suprafața LiDAR: cota cea mai înaltă a punctelor de pe fiecare celulă de 1 m, ca să se vadă muchiile stâncilor și tufișurile. Golurile se umplu din DTM. Punctele aberante (> 20 m peste teren: păsări, zgomot), celulele izolate în mare (stropi, bărci) și vârfurile izolate se elimină. Textura e ortofoto PNOA 25 cm.
-- **Marea** arată fundul estimat din satelit (`sdb_cal_safe`, conservator, calibrat cu ICESat-2), netezit pe ~2 m. Unde fundul nu se vede, e pus la 18 m (ICESat-2: > 17.4 m).
+- **Marea** arată fundul estimat din satelit (`sdb_cal_safe`, conservator, calibrat cu ICESat-2), netezit pe ~2 m. Unde fundul nu se vede, e pus la 18 m.
 
 **Apa** se comportă ca apa reală. Privită de sus e transparentă și se vede fundul; privită din lateral devine opacă și reflectă cerul (efect Fresnel). Are valuri mici animate și sclipirea soarelui. Tot ce e sub nivelul mării se colorează în albastru închis, mai tare cu adâncimea.
 
@@ -201,21 +202,26 @@ Limitări: o singură zi (mai 2024), cu valurile și luminozitatea de atunci. Pe
 
 Am testat 3 modele pe fiecare dată Planet: Stumpf liniar, Stumpf pătratic și Lyzenga cu 3 benzi (log-liniar). Fiecare eșantion are o pondere egală pe intervale de 5 m, altfel fundurile de 15–20 m (majoritare) ar domina ajustarea și modelul ar supraestima adâncimea în apa mică. Se calibrează doar pe pixelii cu fund vizibil. Validarea s-a făcut lăsând deoparte, pe rând, câte o trecere ICESat-2 întreagă:
 
-| Dată | Model ales | RMSE total | R² | RMSE / bias 0–5 m | RMSE / bias 5–10 m | Marja folosită (apă < 10 m) |
-|---|---|---|---|---|---|---|
-| 24 sep 2026 | Stumpf pătratic | 1.93 m | 0.76 | 0.81 / +0.40 m (n=15) | 1.87 / +0.05 m (n=101) | 1.77 m |
-| 14 oct 2026 | Lyzenga | 1.95 m | 0.75 | 1.63 / +1.07 m (n=15) | 2.83 / +0.40 m (n=76) | 2.67 m |
-| 22 oct 2026 | Lyzenga | 1.40 m | 0.80 | – | 1.01 / +0.40 m (n=19) | 1.01 m |
+| Zonă | Dată | Model ales | RMSE total | R² | RMSE / bias 0–5 m | RMSE / bias 5–10 m | Marja folosită (apă < 10 m) |
+|---|---|---|---|---|---|---|---|
+| `east_coast` | 28 aug 2024 | Stumpf | 1.74 m | 0.84 | 1.47 / −0.17 m (n=41) | 1.14 / +0.39 m (n=94) | 1.25 m |
+| | 31 aug 2025 | Lyzenga | 1.74 m | 0.85 | 1.46 / −0.96 m (n=41) | 3.01 / +1.64 m (n=91) | 2.63 m |
+| | 30 aug 2026 | Lyzenga | 1.59 m | 0.87 | 2.53 / −0.77 m (n=43) | 1.85 / +0.72 m (n=87) | 2.10 m |
+| `porto_cristo` | 28 aug 2024 | Stumpf | 1.95 m | 0.87 | 1.33 / +0.48 m (n=676) | 1.90 / +0.28 m (n=737) | 1.65 m |
+| | 31 aug 2025 | Lyzenga | 2.79 m | 0.72 | 2.56 / +0.20 m (n=674) | 3.93 / +2.42 m (n=681) | 3.32 m |
+| | 30 aug 2026 | Lyzenga | 2.35 m | 0.81 | 2.42 / +0.39 m (n=675) | 2.66 / +1.04 m (n=756) | 2.55 m |
+
+Adâncimea unui punct e cea mai mică dintre cele trei date (`depth_rule`: toate datele, model ales automat, minimul).
 
 Bias pozitiv înseamnă că modelul vede apa mai adâncă decât e în realitate.
 
-ICESat-2 confirmă și clasele de fund: nisip luminos ≈ 3–12 m (mediana 8 m), fund vizibil ≈ 13–20 m, apă optic adâncă **> 17.4 m** (percentila 5). Puținii fotoni de pe fund întunecat sunt la ~21–22 m, adică Posidonia adâncă.
+ICESat-2 confirmă clasa „optic adânc”: acolo fundul e la 15.9 m sau mai mult la `east_coast` (percentila 5; mediana 20.9 m) și la 10.1 m sau mai mult la `porto_cristo` (mediana 18.8 m). Pe fund întunecat, `east_coast` nu are fotoni ICESat-2 cu datele din 2024–2026, iar `porto_cristo` are doar câțiva, la ~28 m (Posidonia adâncă).
 
 ## Limitări (importante pentru siguranță)
-1. **Adâncimea e calibrată, dar are încă o eroare de ~1–2.7 m** în apa sub 10 m. Avem doar 15 eșantioane ICESat-2 sub 5 m, deci zona cea mai critică e cel mai slab acoperită. De aceea pentru siguranță se folosește `sdb_cal_safe` / `depth_est_m`, din care am scăzut deja eroarea. Peste fund întunecat (Posidonia, stâncă cu alge) modelul nu se aplică și punctul primește „Atenție”. Fotonii ICESat-2 sunt din 2018–2026, iar imaginile din 2026; nisipul se poate muta între timp.
+1. **Adâncimea e calibrată, dar are încă o eroare de ~1.1–3.9 m** în apa sub 10 m. La `east_coast` avem doar 41–43 de eșantioane ICESat-2 sub 5 m, deci zona cea mai critică e cel mai slab acoperită (la `porto_cristo` ~675). De aceea pentru siguranță se folosește `sdb_cal_safe` / `depth_est_m`, din care am scăzut deja eroarea. Peste fund întunecat (Posidonia, stâncă cu alge) modelul nu se aplică și punctul primește „Atenție”. Fotonii ICESat-2 sunt din 2018–2026, iar imaginile din august 2024–2026; nisipul se poate muta între timp.
 2. **Primii ~5–15 m de lângă perete** sunt afectați de lumina reflectată de stâncă și de rezoluția de 3 m. Adâncimea de lângă perete este dedusă din apa aflată puțin mai în larg (`depth_read_offshore_m`). Ortofoto de 25 cm vede stâncile la suprafață, pragurile și bolovanii pe fund de nisip, dar **nu vede bolovanii în apă adâncă sau întunecată**.
 3. LiDAR-ul topografic (NIR) nu pătrunde în apă și nu vede surplombele.
-4. Imaginile sunt din sept–oct 2026; nisipul se mută după furtuni.
+4. Imaginile Planet sunt din 28 aug 2024, 31 aug 2025 și 30 aug 2026; nisipul se mută după furtuni.
 5. Clasificarea e un **filtru de pre-selecție**. Niciun loc nu trebuie sărit fără verificarea adâncimii la fața locului (scufundare/sondă) și fără să fie cineva în apă.
 
 ## Pași următori recomandați (date gratuite)

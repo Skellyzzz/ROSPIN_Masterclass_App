@@ -8,7 +8,8 @@ Dive Spot Finder finds coastal cliffs you can jump from and rates each one: is t
 entry, is there room for a run-up, where do you climb out, how often is the sea calm, and which months are best.
 Everything is built from free or research-licensed data, much of it from satellites.
 
-Test area: ~2 km of the east coast of Mallorca (Spain), 133 jump spots found and rated.
+Areas (Mallorca, Spain): `east_coast`, the ~2 km test strip south of Cala Varques, 132 jump spots; and
+`porto_cristo`, ~9 × 9 km of coast around Porto Cristo, 514 jump spots. See [Results per area](#results-per-area).
 
 > Dive Spot Finder is a pre-selection tool, not a safety guarantee. Satellite-derived depth has an error of ~1–3 m and
 > boulders in deep or dark water are not visible. Always check the depth on site and never jump alone.
@@ -38,7 +39,7 @@ to Extreme (> 20 m).
 - **3D diorama** of each spot: a round tabletop model cut from the LiDAR terrain with the orthophoto on top, the
   satellite-derived seabed under translucent water, the animated jump arc (fall time, entry speed) and the swim route.
   Three modes: hybrid (terrain + LiDAR point texture), 3D model, LiDAR points.
-- **Tiled 3D data:** terrain, texture and points are stored once in 50 × 50 m tiles (40 MB for the test area). A
+- **Tiled 3D data:** terrain, texture and points are stored once in 50 × 50 m tiles (43 MB for `east_coast`, 173 MB for `porto_cristo`). A
   diorama downloads only the tiles inside its circle (usually under 1 MB) and neighbouring spots reuse them.
 
 ## Data
@@ -47,9 +48,9 @@ to Extreme (> 20 m).
 
 | Data | What it is | Used for |
 | --- | --- | --- |
-| PlanetScope SuperDove, 8 bands, 3 m | multispectral imagery, 4 dates (Sep–Oct 2026) | water depth, seabed type, turbidity, algae, foam |
+| PlanetScope SuperDove, 8 bands, 3 m | multispectral imagery, 3 dates per area (28 Aug 2024, 31 Aug 2025, 30 Aug 2026) | water depth, seabed type, turbidity, algae, foam |
 | ICESat-2 ATL24 (NASA) | satellite laser bathymetry | calibrating the Planet depth |
-| Sentinel-2 L2A (ESA Copernicus), 10 m | 565 images, 2018–2026 | monthly foam and turbidity → best months |
+| Sentinel-2 L2A (ESA Copernicus), 10 m | 565–567 cloud-free images per area, 2018–2026 | monthly foam and turbidity → best months |
 | Esri World Imagery | satellite basemap | web map background |
 
 ### Other data
@@ -76,10 +77,10 @@ to Extreme (> 20 m).
 | 8 | `cliff_analysis.py` – terrain analysis, jump spots, swim routes, safety and difficulty | QGIS | block |
 | 9 | `merge_blocks.py` – joins the blocks of an area (nothing to do for one-block areas) | QGIS | area |
 | 10 | `wave_exposure.py` – wave exposure and monthly calm days per spot | QGIS | area |
-| 11 | `osm_access.py` – access from OpenStreetMap | QGIS | area |
+| 11 | `osm_access.py` – access from OpenStreetMap (input: `fetch_osm_access.py`, run once per area) | QGIS | area |
 | 12 | `s2_timeseries.py` – Sentinel-2 monthly statistics | venv | area |
 | 13 | `export_app.py`, `export_tiles.py`, `export_layers.py` – web app data, 3D tiles and map layers | QGIS / venv / QGIS | area |
-| 14 | `load_layers.py` – loads and styles all layers in the QGIS project | QGIS | area |
+| 14 | `load_layers.py` – loads and styles all layers in the QGIS project (one layer per block for rasters that are not mosaicked) | QGIS | area |
 
 `tools/run_area.sh <area> [step ...]` runs these in order (all of them without arguments, except that it stops
 before step 2 when `SLIDERULE_GITHUB_TOKEN` is not set), looping the block steps over the area's blocks.
@@ -89,13 +90,16 @@ about 2 x 2 km so a block fits in memory) with `block_margin_m` of surrounding L
 near a block edge see their surroundings. Block steps read and write `outputs/areas/<area>/blocks/<n>/`; choose the
 block with `DIVESPOT_BLOCK` (1, 2, ...) in the QGIS console or for `tools/run_qgis_step.sh`. `merge_blocks.py` keeps
 each block's spots inside its own tiles (no duplicates), renumbers them and builds area mosaics (sea mask, DTM,
-orthophoto). A swim route whose exit only counts because it touches the edge of the analysed block, or a spot whose
+orthophoto, seabed type). A swim route whose exit only counts because it touches the edge of the analysed block, or a spot whose
 sea reaches the block edge without any exit, gets the warning `exit_may_be_farther`. Cells outside the area's LiDAR
 tiles are no-data (footprint), not flat ground. `east_coast` is a single block without margin and keeps `outputs/`.
 `export_tiles.py` exports areas with several blocks in 1 km pieces (each with its points and a 60 m border), so
 memory stays near 1.5 GB whatever the area's size; one-block areas are exported in one piece as before. On
 `east_coast` both ways give the same heights, textures and spot data and the same points in every tile; only the
-order of the points in the files differs.
+order of the points in the files differs. For the same reason `lidar_rasters.py` builds the DTM of a block in 1 km
+pieces (each piece's points cut out first, with a 60 m border), `ortho_rocks.py` classifies the 25 cm orthophoto in
+1 km pieces with a 50 m border, and `s2_timeseries.py` computes the season statistics 128 rows at a time. On
+`east_coast` the orthophoto classes and the Sentinel-2 statistics come out identical either way.
 
 **LiDAR rasters.** `lidar_rasters = "pdal"` builds them with the QGIS PDAL algorithms; on the test strip this
 reproduces the hand-made release rasters (same 132 spots, one swim distance 1 m different). `"release"` uses the
@@ -175,6 +179,66 @@ Options per area in `areas.json`:
 Import an area into the backend (from `backend/`, dry run first):
 `python -m scripts.import_spots --area porto_cristo ../gis/outputs/areas/porto_cristo/webapp/spots.geojson --dry-run`
 
+**Adding an area.**
+
+1. Download the area's LiDAR tiles (CNIG centre de descargas, `PNOA-2024-...-<E>-<N>-...laz`) into `gis/` and order
+   the PlanetScope `analytic_8b_sr_udm2` scenes for its dates (one folder per order, as for `east_coast`).
+2. Add an entry to `areas.json`, copying `porto_cristo`: `output_dir` (`outputs/areas/<area>`), `bbox_ll`,
+   `lidar_tiles`, `lidar_blocks` (groups of at most about 2 × 2 tiles) and `block_margin_m`, `planet.dates` and
+   `reference_date`, `icesat2_polygon`, `s2_grid_32631`, `wave_point`, `layer_clip`, `depth`, `edges`, and an
+   `id_offset` not used by any other area. `scripts/area_config.py` checks the entry when a step starts.
+3. Download the OpenStreetMap paths and parking once:
+   `DIVESPOT_AREA=<area> .venv-icesat2/bin/python scripts/fetch_osm_access.py`. The seabed step uses
+   `outputs/seabed/ideib_layer4.geojson`, which covers all of Mallorca, unless the area has its own copy.
+4. Run everything: `SLIDERULE_GITHUB_TOKEN=... tools/run_area.sh <area>` (under an hour for `porto_cristo` on a 15 GB
+   laptop; every step logs to `~/divespot_logs/`).
+5. Check the spots in QGIS (`load_layers.py`), then import them into the backend (dry run first, see above) and
+   host `outputs/webapp/tiles/<area>/` with the web app, or set `tiles_url`.
+
+**Running one step for one area.** Pick the area with `DIVESPOT_AREA`, and for block steps the block with
+`DIVESPOT_BLOCK`; or let `run_area.sh` loop over the blocks:
+
+    tools/run_area.sh porto_cristo ortho_rocks seabed_type          # these steps, all blocks, in order
+    DIVESPOT_AREA=porto_cristo DIVESPOT_BLOCK=2 tools/run_qgis_step.sh cliff_analysis
+    DIVESPOT_AREA=porto_cristo .venv-icesat2/bin/python scripts/s2_timeseries.py
+
+After a block step, rerun `merge_blocks` and the area steps after it.
+
+**Output layout of an area** (`east_coast` uses `outputs/` and has no `blocks/`):
+
+| Path in `outputs/areas/<area>/` | What | In git |
+| --- | --- | --- |
+| `water/` | Planet products (depth, turbidity, seabed classes) | never (Planet license) |
+| `icesat2/` | ATL24 photons (`.gpkg`, `.csv`) and `calibration_report.json` | yes (`.parquet` ignored) |
+| `blocks/<n>/lidar/`, `ortho/`, `seabed/`, `spots/` | each block's rasters, orthophoto and spots | no |
+| `lidar/`, `ortho/`, `seabed/` | area mosaics from `merge_blocks.py` (`.vrt` over the blocks, sea mask `.tif`) | no |
+| `spots/` | `cliff_spots.gpkg` (all blocks merged), `summary.json` | yes |
+| `waves/`, `osm/` | wave history and exposure, OpenStreetMap input and access | yes |
+| `s2/` | Sentinel-2 statistics (`.json` in git; rasters and `cache_v2/` ignored) | `.json` only |
+| `webapp/` | `spots.geojson` and `spots_meta.json` for the backend import | yes |
+
+## Results per area
+
+Depth calibration against ICESat-2 (leave-one-track-out; the model is picked per date by the lowest error in
+0–10 m). The margin is subtracted from the depth used for safety (`depth_est_m`).
+
+| Area | ICESat-2 | Date | Model | RMSE | R² | RMSE 0–5 m | RMSE 5–10 m | Margin |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `east_coast` | 1,326 samples, 26 tracks | 28 Aug 2024 | Stumpf | 1.74 m | 0.84 | 1.47 m (n=41) | 1.14 m (n=94) | 1.25 m |
+| | | 31 Aug 2025 | Lyzenga | 1.74 m | 0.85 | 1.46 m (n=41) | 3.01 m (n=91) | 2.63 m |
+| | | 30 Aug 2026 | Lyzenga | 1.59 m | 0.87 | 2.53 m (n=43) | 1.85 m (n=87) | 2.10 m |
+| `porto_cristo` | 3,593 samples, 70 tracks | 28 Aug 2024 | Stumpf | 1.95 m | 0.87 | 1.33 m (n=676) | 1.90 m (n=737) | 1.65 m |
+| | | 31 Aug 2025 | Lyzenga | 2.79 m | 0.72 | 2.56 m (n=674) | 3.93 m (n=681) | 3.32 m |
+| | | 30 Aug 2026 | Lyzenga | 2.35 m | 0.81 | 2.42 m (n=675) | 2.66 m (n=756) | 2.55 m |
+
+The depth of a spot is the shallowest of the three dates (`depth.combine = "min"`). On `porto_cristo` the
+31 Aug 2025 date (two Planet frames) is the weakest.
+
+| Area | Spots | Promising | Caution | Unsafe | 3D tiles |
+| --- | --- | --- | --- | --- | --- |
+| `east_coast` | 132 | 6 | 51 | 75 | 272 tiles, 43 MB |
+| `porto_cristo` | 514 | 6 | 113 | 395 | 1,312 tiles, 173 MB (not in git) |
+
 ### Running steps headless (Flatpak QGIS on Linux)
 
 `tools/run_qgis_step.sh <step>` runs one script in the Flatpak QGIS 4.4 (`org.qgis.qgis`, with PDAL) without the
@@ -196,6 +260,10 @@ QGIS. Check with
 `flatpak run --env=PYTHONPATH=$PWD/tools/pylib-flatpak --command=python3 org.qgis.qgis -c "import scipy, matplotlib"`.
 If your QGIS has a different Python version, change `--python-version`/`--abi` to match
 (`flatpak run --command=python3 org.qgis.qgis --version`).
+
+`load_layers.py` also runs headless (it falls back to QGIS's own colour ramps), but the runner does not save the
+project: use it as a check that every layer loads, and run it in the QGIS console to keep the layers. QGIS writes
+to a GeoPackage when it opens one, so git may then show `.gpkg` files as changed although their data are the same.
 
 ## Known issues
 

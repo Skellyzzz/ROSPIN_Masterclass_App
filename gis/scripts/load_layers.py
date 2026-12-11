@@ -32,6 +32,7 @@ def _load_area():
 AREA = _load_area()
 
 ROOT = AREA.out
+import os as _os
 P = QgsProject.instance()
 tree = P.layerTreeRoot()
 
@@ -59,10 +60,48 @@ def add_raster(path, name, grp, visible=False):
     return lyr
 
 
+_STYLE = []
+
+
+def color_ramp(name):
+    """Rampa din biblioteca QGIS; QGIS fara interfata (tools/run_qgis_step.sh) porneste cu biblioteca goala,
+    atunci se citesc rampele implicite din resources/symbology-style.xml."""
+    r = QgsStyle.defaultStyle().colorRamp(name)
+    if r is None:
+        if not _STYLE:
+            from qgis.core import QgsApplication
+            st = QgsStyle()
+            st.createMemoryDatabase()
+            st.importXml(_os.path.join(QgsApplication.pkgDataPath(), "resources", "symbology-style.xml"))
+            _STYLE.append(st)
+        r = _STYLE[0].colorRamp(name)
+    return r
+
+
+def area_rasters(sub, fname):
+    """Rasterul zonei (<nume>.tif sau mozaicul .vrt de la merge_blocks.py); daca nu exista (zone cu blocuri,
+    rasterele care nu se mozaicheaza), cel al fiecarui bloc: [(cale, sufix pentru numele stratului)]."""
+    p = AREA.raster(sub, fname)
+    if _os.path.exists(p) or AREA.n_blocks == 1:
+        return [(p, "")]
+    return [(f"{ROOT}/blocks/{b}/{sub}/{fname}", f" - bloc {b}") for b in range(1, AREA.n_blocks + 1)]
+
+
+def add_area_raster(sub, fname, name, grp, visible=False, style=None):
+    """add_raster pentru un raster al zonei sau, pe blocuri, un strat pe bloc (marginile blocurilor se suprapun)."""
+    layers = []
+    for path, suffix in area_rasters(sub, fname):
+        lyr = add_raster(path, name + suffix, grp, visible)
+        if lyr and style:
+            style(lyr)
+        layers.append(lyr)
+    return layers[0] if len(layers) == 1 else None
+
+
 def ramp(lyr, ramp_name, vmin, vmax, invert=False, opacity=1.0):
     shader = QgsRasterShader()
     fn = QgsColorRampShader(vmin, vmax)
-    r = QgsStyle.defaultStyle().colorRamp(ramp_name)
+    r = color_ramp(ramp_name)
     if invert:
         r.invert()
     fn.setSourceColorRamp(r)
@@ -151,18 +190,23 @@ diff.setRenderer(QgsCategorizedSymbolRenderer("difficulty", dcats))
 
 # ---------------------------------------------------------------- stanci
 g_cliff = group("Stanci (LiDAR)", 1)
-lyr = add_raster(f"{ROOT}/lidar/cliff_height_m.tif", "Inaltimea stancii deasupra apei (m)", g_cliff, True)
-ramp(lyr, "Magma", 2, 25)
-lyr = add_raster(f"{ROOT}/lidar/slope_deg.tif", "Panta (grade)", g_cliff)
-ramp(lyr, "Viridis", 0, 80, opacity=0.8)
-lyr = add_raster(f"{ROOT}/lidar/dtm_1m.tif", "Relief umbrit (DTM 1 m)", g_cliff, True)
-lyr.setRenderer(QgsHillshadeRenderer(lyr.dataProvider(), 1, 315, 45))
-lyr.setOpacity(0.35)
+add_area_raster("lidar", "cliff_height_m.tif", "Inaltimea stancii deasupra apei (m)", g_cliff, True,
+                lambda l: ramp(l, "Magma", 2, 25))
+add_area_raster("lidar", "slope_deg.tif", "Panta (grade)", g_cliff, False,
+                lambda l: ramp(l, "Viridis", 0, 80, opacity=0.8))
+
+
+def _hillshade(l):
+    l.setRenderer(QgsHillshadeRenderer(l.dataProvider(), 1, 315, 45))
+    l.setOpacity(0.35)
+
+
+add_area_raster("lidar", "dtm_1m.tif", "Relief umbrit (DTM 1 m)", g_cliff, True, _hillshade)
 for d in AREA.date_list:
-    lyr = add_raster(f"{ROOT}/lidar/shadow_{d}.tif", f"Umbra stancilor {d}", g_cliff)
-    paletted(lyr, [(1, "#000000", "umbra")], 0.5)
-lyr = add_raster(f"{ROOT}/lidar/sea_mask_1m.tif", "Masca marii 1 m", g_cliff)
-paletted(lyr, [(1, "#3b8bd9", "mare")], 0.5)
+    add_area_raster("lidar", f"shadow_{d}.tif", f"Umbra stancilor {d}", g_cliff, False,
+                    lambda l: paletted(l, [(1, "#000000", "umbra")], 0.5))
+add_area_raster("lidar", "sea_mask_1m.tif", "Masca marii 1 m", g_cliff, False,
+                lambda l: paletted(l, [(1, "#3b8bd9", "mare")], 0.5))
 
 rej = QgsVectorLayer(f"{ROOT}/spots/cliff_spots.gpkg|layername=rejected", "Candidati respinsi (nu sunt faleze)", "ogr")
 if rej.isValid():
@@ -213,12 +257,11 @@ for nm, title, rmp, lo, hi in [("s2_foam_freq_vara", "Sentinel-2: frecventa spum
 
 # ---------------------------------------------------------------- ortofoto 25 cm
 g_o = group("Ortofoto PNOA 25 cm (2024)", 3)
-lyr = add_raster(f"{ROOT}/ortho/ortho_coast_class_25cm.tif", "Stanci / spuma la baza falezelor (ortofoto)", g_o, True)
-if lyr:
-    paletted(lyr, [(1, "#00000000", "apa cu fund vizibil"), (2, "#00000000", "apa adanca"),
-                   (3, "#ffffff", "spuma / valuri sparte"), (4, "#ff00ff", "stanca la suprafata / prag"),
-                   (5, "#ffcc00", "obiect intunecat submers")])
-add_raster(f"{ROOT}/ortho/pnoa_ortho_25cm.tif", "Ortofoto PNOA 25 cm (mai 2024)", g_o, True)
+add_area_raster("ortho", "ortho_coast_class_25cm.tif", "Stanci / spuma la baza falezelor (ortofoto)", g_o, True,
+                lambda l: paletted(l, [(1, "#00000000", "apa cu fund vizibil"), (2, "#00000000", "apa adanca"),
+                                       (3, "#ffffff", "spuma / valuri sparte"), (4, "#ff00ff", "stanca la suprafata / prag"),
+                                       (5, "#ffcc00", "obiect intunecat submers")]))
+add_area_raster("ortho", "pnoa_ortho_25cm.tif", "Ortofoto PNOA 25 cm (mai 2024)", g_o, True)
 
 # ---------------------------------------------------------------- apa compozit
 g_w = group("Apa - compozit", 4)
