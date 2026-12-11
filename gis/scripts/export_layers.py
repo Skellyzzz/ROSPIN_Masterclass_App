@@ -3,14 +3,19 @@
 Run via QGIS Python (from repository root or gis/):
     & "C:\\Program Files\\QGIS 3.44.15\\bin\\python-qgis-ltr.bat" "gis/scripts/export_layers.py"
 
-Outputs (in outputs/webapp/layers/):
+Outputs (in outputs/webapp/layers/ for east_coast, outputs/webapp/layers/<area>/ for other areas):
     estimated_depth.png
     turbidity.png
     foam_frequency.png
     seabed_type.png
     wave_exposure.png
     sentinel2.png
-    layers.json
+    layers.json   (always outputs/webapp/layers/layers.json, shared by all areas)
+
+layers.json version 2: one entry per layer with its legend and one image per area,
+    {"id", "name", "legend", "images": [{"area", "url", "bounds"}, ...]}
+Exporting one area replaces that area's images and keeps the others. Version 1 files (one "url" and "bounds"
+per layer, east_coast only) are read and converted.
 
 Area: DIVESPOT_AREA (areas.json); images are cut to the area's layer_clip so neighbouring areas don't overlap.
 
@@ -53,8 +58,10 @@ def _load_area():
 
 
 AREA = _load_area()
+_AREA_ORDER = sys.modules["area_config"].all_codes(AREA.root)
 OUT_ROOT = AREA.out
-LAYERS_DIR = f"{OUT_ROOT}/webapp/layers"
+MANIFEST_DIR = AREA.web_path("layers")
+LAYERS_DIR = AREA.web_path(AREA.web_layers)
 os.makedirs(LAYERS_DIR, exist_ok=True)
 
 NODATA_F32 = -9999.0
@@ -373,21 +380,49 @@ def main():
         manifest_layers.append({
             "id": spec["id"],
             "name": spec["name"],
-            "url": f"layers/{png_name}",
-            "bounds": bounds,
             "legend": legend,
+            "image": {"area": AREA.code, "url": f"{AREA.web_layers}/{png_name}", "bounds": bounds},
         })
         print(f"Exported {spec['id']}: {arr.shape[1]}x{arr.shape[0]} px, bounds={bounds}")
 
-    manifest = {
-        "version": 1,
-        "crs": "EPSG:4326",
-        "layers": manifest_layers,
-    }
-    manifest_path = f"{LAYERS_DIR}/layers.json"
+    manifest_path = f"{MANIFEST_DIR}/layers.json"
+    manifest = merge_manifest(_read_manifest(manifest_path), manifest_layers, AREA.code)
     with open(manifest_path, "w", encoding="utf-8") as fh:
         json.dump(manifest, fh, indent=2)
-    print(f"Wrote {manifest_path} ({len(manifest_layers)} layers)")
+    print(f"Wrote {manifest_path} ({len(manifest['layers'])} layers; images of {AREA.code}: {len(manifest_layers)})")
+
+
+def _read_manifest(path):
+    if not os.path.exists(path):
+        return None
+    with open(path, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def merge_manifest(old, exported, area, default_area="east_coast"):
+    """layers.json v2 with this area's images replaced. old: v1 (east_coast only), v2 or None."""
+    layers = []
+    for lay in (old or {}).get("layers", []):
+        if "images" in lay:
+            imgs = [dict(i) for i in lay["images"]]
+        else:  # v1: one image, of the default area
+            imgs = [{"area": default_area, "url": lay["url"], "bounds": lay["bounds"]}]
+        layers.append({"id": lay["id"], "name": lay["name"], "legend": lay["legend"],
+                       "images": [i for i in imgs if i["area"] != area]})
+    by_id = {lay["id"]: lay for lay in layers}
+    for e in exported:
+        if e["id"] in by_id:
+            lay = by_id[e["id"]]
+            lay["name"], lay["legend"] = e["name"], e["legend"]
+        else:
+            lay = {"id": e["id"], "name": e["name"], "legend": e["legend"], "images": []}
+            layers.append(lay)
+            by_id[e["id"]] = lay
+        lay["images"].append(e["image"])
+    for lay in layers:   # ordinea zonelor din areas.json, ca rezultatul sa nu depinda de ordinea exporturilor
+        order = {c: i for i, c in enumerate(_AREA_ORDER)}
+        lay["images"].sort(key=lambda i: order.get(i["area"], len(order)))
+    return {"version": 2, "crs": "EPSG:4326", "layers": [lay for lay in layers if lay["images"]]}
 
 
 if __name__ == "__main__":

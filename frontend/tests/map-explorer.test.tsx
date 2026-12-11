@@ -202,6 +202,43 @@ describe('map explorer', () => {
     expect(screen.queryByRole('complementary', { name: 'Overlay legend' })).not.toBeInTheDocument()
   })
 
+  it('shows every area of a layer from a version 2 layers.json, with one legend and one switcher entry', async () => {
+    const east = { area: 'east_coast', url: 'layers/estimated_depth.png', bounds: [[39.47, 3.28], [39.5063, 3.39]] }
+    const porto = { area: 'porto_cristo', url: 'layers/porto_cristo/estimated_depth.png', bounds: [[39.5063, 3.29], [39.57, 3.39]] }
+    const v2 = {
+      version: 2,
+      crs: 'EPSG:4326',
+      layers: [
+        { id: 'estimated_depth', name: 'Estimated Water Depth (m)', legend: manifest.layers[0].legend, images: [east, porto] },
+        // an image without valid bounds is dropped; a layer left without images is not offered
+        { id: 'seabed_type', name: 'Seabed Habitat Type', legend: manifest.layers[1].legend, images: [{ area: 'porto_cristo', url: 'x.png', bounds: [[1, 2]] }] },
+        { id: 'turbidity', name: 'Water Turbidity (FNU)', legend: manifest.layers[0].legend, images: [{ ...porto, url: 'https://tiles.example.org/turbidity.png' }, { url: 7, bounds: porto.bounds }] },
+      ],
+    }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => v2 }))
+    const user = userEvent.setup()
+    renderMap()
+    await screen.findAllByTestId('marker')
+
+    const layerSelect = await screen.findByLabelText('Map layers')
+    expect(within(layerSelect).getAllByRole('option').map((option) => option.getAttribute('value'))).toEqual(['', 'estimated_depth', 'turbidity'])
+
+    await user.selectOptions(layerSelect, 'estimated_depth')
+    const overlays = screen.getAllByTestId('image-overlay')
+    expect(overlays.map((overlay) => overlay.getAttribute('data-url'))).toEqual([
+      '/gis-prototype/layers/estimated_depth.png',
+      '/gis-prototype/layers/porto_cristo/estimated_depth.png',
+    ])
+    expect(overlays.map((overlay) => overlay.getAttribute('data-bounds'))).toEqual([JSON.stringify(east.bounds), JSON.stringify(porto.bounds)])
+    expect(overlays.every((overlay) => overlay.getAttribute('data-opacity') === '0.75')).toBe(true)
+    expect(screen.getAllByRole('complementary', { name: 'Overlay legend' })).toHaveLength(1)
+
+    await user.selectOptions(layerSelect, 'turbidity')
+    const next = screen.getAllByTestId('image-overlay')
+    expect(next).toHaveLength(1)
+    expect(next[0]).toHaveAttribute('data-url', 'https://tiles.example.org/turbidity.png')
+  })
+
   it('defaults to satellite and switches to OpenStreetMap with attribution', async () => {
     const user = userEvent.setup()
     renderMap()

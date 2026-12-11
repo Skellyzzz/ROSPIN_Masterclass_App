@@ -114,6 +114,14 @@ describe('spot detail', () => {
     expect(screen.getByText('Select the spot on the prototype map to open its 3D view.')).toBeInTheDocument()
   })
 
+  it('shows the block-edge exit warning with its LiDAR source', async () => {
+    api.getSpot.mockResolvedValue({ ...spot, issues: [{ code: 'exit_may_be_farther', severity: 'warning', values: {} }] })
+    renderSpot()
+    const item = await screen.findByText(/The way out may be farther than shown/)
+    expect(item).toHaveTextContent('the search reached the edge of the analysed area')
+    expect(item).toHaveTextContent('LiDAR PNOA 2024')
+  })
+
   it('supports keyboard navigation between tabs', async () => {
     const user = userEvent.setup()
     renderSpot()

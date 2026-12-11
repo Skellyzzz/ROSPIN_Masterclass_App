@@ -43,3 +43,5 @@ outputs/areas/*/blocks/
 outputs/areas/*/s2/*
 !outputs/areas/*/s2/*.json
 outputs/areas/*/icesat2/*.parquet
+# 3D tiles of other areas (export_tiles.py -> outputs/webapp/tiles/<area>/): too big for git, hosted separately
+outputs/webapp/tiles/*/

@@ -197,6 +197,7 @@ const ro: Messages = {
         turbid_water: 'Apă tulbure ({{turbidity_fnu, number}} FNU)',
         long_swim_to_exit: 'Înot lung până la ieșire (~{{distance_m, number}} m)',
         no_exit_found: 'Nicio ieșire din apă găsită în zona analizată',
+        exit_may_be_farther: 'Ieșirea poate fi mai departe decât arată traseul: căutarea a ajuns la marginea zonei analizate',
     },
 }
 

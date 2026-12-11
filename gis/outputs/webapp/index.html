@@ -178,7 +178,11 @@ const osm = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
   { maxZoom: 19, attribution: "© OpenStreetMap" });
 L.control.layers({ "Esri satellite": esri, "PNOA 25 cm orthophoto": pnoa, "OpenStreetMap": osm }).addTo(map);
 
-let day = 0, fcMode = false, forecast = null;
+let day = 0, fcMode = false;
+// zonele (META.areas din export_app.py); un spots.js vechi, fara zone, are o singura zona implicita
+const AREAS = (window.META && META.areas) || { "": { wave_point: (window.META && META.wave_point) || { lat: 39.497, lon: 3.335 } } };
+const areaOf = p => (p.area in AREAS ? p.area : Object.keys(AREAS)[0]);
+const forecasts = {};                          // zona -> prognoza Open-Meteo la punctul ei de val
 const layer = L.layerGroup().addTo(map);
 const lines = L.layerGroup().addTo(map);
 const swimLayer = L.layerGroup().addTo(map);   // traseul de inot al punctului selectat
@@ -206,6 +210,7 @@ function effWave(p, hs, dir) {
   return hs * Math.cos(d * Math.PI / 180);
 }
 function dayCond(p) {
+  const forecast = forecasts[areaOf(p)];
   if (!forecast) return null;
   const h = forecast.hourly, out = [];
   for (let i = 0; i < h.time.length; i++) {
@@ -323,18 +328,24 @@ document.querySelectorAll("#days button").forEach(b => b.addEventListener("click
 }));
 
 function summarizeForecast() {
-  if (!forecast) return;
-  const h = forecast.hourly; let mx = 0, dir = 0;
-  for (let i = day * 24 + 9; i <= day * 24 + 19 && i < h.time.length; i++) if (h.wave_height[i] > mx) { mx = h.wave_height[i]; dir = h.wave_direction[i]; }
-  const n = SPOTS.features.map(f => dayCond(f.properties)).filter(c => c && c.cls === "calm").length;
-  document.getElementById("fc-status").textContent =
-    `Offshore: max wave ${mx.toFixed(1)} m from ${Math.round(dir)}° (09–19h). ${n} calm spots. Source: Open-Meteo Marine.`;
+  const codes = Object.keys(AREAS).filter(a => forecasts[a]);
+  if (!codes.length) return;
+  const parts = codes.map(a => {
+    const h = forecasts[a].hourly; let mx = 0, dir = 0;
+    for (let i = day * 24 + 9; i <= day * 24 + 19 && i < h.time.length; i++) if (h.wave_height[i] > mx) { mx = h.wave_height[i]; dir = h.wave_direction[i]; }
+    const n = SPOTS.features.filter(f => areaOf(f.properties) === a).map(f => dayCond(f.properties)).filter(c => c && c.cls === "calm").length;
+    const name = Object.keys(AREAS).length > 1 ? `${AREAS[a].name || a}: ` : "";
+    return `${name}max wave ${mx.toFixed(1)} m from ${Math.round(dir)}° (09–19h). ${n} calm spots.`;
+  });
+  document.getElementById("fc-status").textContent = `Offshore: ${parts.join(" ")} Source: Open-Meteo Marine.`;
 }
 
-const wp = (window.META && META.wave_point) || { lat: 39.497, lon: 3.335 };
-fetch(`https://marine-api.open-meteo.com/v1/marine?latitude=${wp.lat}&longitude=${wp.lon}&hourly=wave_height,wave_direction,wave_period&forecast_days=3&timezone=Europe%2FMadrid`)
-  .then(r => r.json()).then(js => { forecast = js; summarizeForecast(); render(); })
-  .catch(() => { document.getElementById("fc-status").textContent = "Forecast unavailable (no internet connection?)."; });
+for (const [a, info] of Object.entries(AREAS)) {
+  const wp = info.wave_point || { lat: 39.497, lon: 3.335 };
+  fetch(`https://marine-api.open-meteo.com/v1/marine?latitude=${wp.lat}&longitude=${wp.lon}&hourly=wave_height,wave_direction,wave_period&forecast_days=3&timezone=Europe%2FMadrid`)
+    .then(r => r.json()).then(js => { forecasts[a] = js; summarizeForecast(); render(); })
+    .catch(() => { if (!Object.keys(forecasts).length) document.getElementById("fc-status").textContent = "Forecast unavailable (no internet connection?)."; });
+}
 
 render();
 const b = L.latLngBounds(SPOTS.features.map(f => [f.geometry.coordinates[1], f.geometry.coordinates[0]]));

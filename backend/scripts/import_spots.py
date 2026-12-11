@@ -3,7 +3,11 @@
 Run from the backend/ folder, after `alembic upgrade head`:
 
     python -m scripts.import_spots --area east_coast                          # ../gis/outputs/webapp/spots.geojson
-    python -m scripts.import_spots --area palma path/to/spots.geojson --dry-run   # only print what would change
+    python -m scripts.import_spots --area porto_cristo ../gis/outputs/areas/porto_cristo/webapp/spots.geojson --dry-run
+    python -m scripts.import_spots --area porto_cristo ../gis/outputs/areas/porto_cristo/webapp/spots.geojson
+
+--dry-run only prints what would change. Each area's file is <output_dir>/webapp/spots.geojson (gis/areas.json).
+Its spot numbers (source_id) are the pipeline's numbers plus the area's id_offset, so they differ between areas.
 
 The pipeline (gis/scripts/cliff_analysis.py, wave_exposure.py, export_app.py) writes language-neutral
 codes next to its Romanian texts, e.g. seabed_code = "sand" and
@@ -40,7 +44,7 @@ ISSUE_CODES = {
     "rocky_seabed", "crevasse_behind", "rocks_at_entry", "possible_rocks_at_entry", "too_shallow",
     "depth_borderline", "bottom_visible", "dark_bottom", "no_water_observation", "surface_rocks",
     "possible_surface_rocks", "rock_shelf_at_base", "possible_submerged_rocks", "breaking_waves",
-    "frequent_foam", "floating_algae", "turbid_water", "long_swim_to_exit", "no_exit_found",
+    "frequent_foam", "floating_algae", "turbid_water", "long_swim_to_exit", "no_exit_found", "exit_may_be_farther",
 }
 SEVERITIES = {"danger", "warning", "info"}
 SEABED_CODES = {"sand", "sand_posidonia", "posidonia", "cymodocea_sand", "rock_algae", "rock_algae_posidonia",

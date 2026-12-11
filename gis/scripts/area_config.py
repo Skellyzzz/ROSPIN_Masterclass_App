@@ -22,6 +22,7 @@ CLIP_KEYS = {"north", "south", "west", "east"}
 MODELS = ("stumpf", "stumpf2", "lyzenga")         # modelele din calibrate_sdb.py
 COMBINE = ("min", "median")
 PLANET_NODATA = ("land", "lidar")
+ID_STEP = 100000                                  # id_offset: multiplu de 100000 (cel mult 99999 puncte pe zona)
 REQUIRED = ("name", "output_dir", "bbox_ll", "lidar_tiles", "planet", "icesat2_polygon", "ortho_margin_m",
             "s2_grid_32631", "wave_point", "depth", "edges", "lidar_rasters", "lidar_blocks", "block_margin_m")
 
@@ -155,11 +156,28 @@ class Area:
         if not isinstance(edges, dict) or edges.get("planet_nodata") not in PLANET_NODATA:
             _fail(f"area '{code}': edges.planet_nodata must be one of {PLANET_NODATA}")
         self.planet_nodata = edges["planet_nodata"]
+        # aplicatia web: numerele punctelor = fid + id_offset (unice intre zone, pentru legaturile #punct-<n>)
+        self.id_offset = cfg.get("id_offset", 0)
+        if not (isinstance(self.id_offset, int) and self.id_offset >= 0 and self.id_offset % ID_STEP == 0):
+            _fail(f"area '{code}': id_offset must be 0 or a multiple of {ID_STEP}")
+        # folderul web comun (servit ca /gis-prototype); east_coast (output_dir "outputs") pastreaza caile vechi
+        self.web = f"{root}/outputs/webapp"
+        legacy = out == "outputs"
+        self.web_tiles = "tiles" if legacy else f"tiles/{code}"
+        self.web_layers = "layers" if legacy else f"layers/{code}"
+        tu = cfg.get("tiles_url")
+        if tu is not None and not (isinstance(tu, str) and tu.endswith("/")):
+            _fail(f"area '{code}': tiles_url must be a URL or path ending in '/', e.g. \"https://example.org/tiles/{code}/\"")
+        self.tiles_url = tu or f"{self.web_tiles}/"
 
     # ---------------------------------------------------------------- cai
     def path(self, *parts):
         """Cale in folderul de iesiri al zonei, ex. AREA.path("water", "water_mask.tif")."""
         return "/".join([self.out] + [p.strip("/") for p in parts])
+
+    def web_path(self, *parts):
+        """Cale in folderul web comun (outputs/webapp), ex. AREA.web_path(AREA.web_tiles)."""
+        return "/".join([self.web] + [p.strip("/") for p in parts])
 
     def outdir(self, *parts):
         """Ca path(), dar creeaza folderul."""
@@ -317,6 +335,11 @@ def read_config(root):
     return data
 
 
+def all_codes(root):
+    """Codurile tuturor zonelor din areas.json, in ordinea din fisier."""
+    return list(read_config(root.replace("\\", "/").rstrip("/"))["areas"])
+
+
 def load(root, code=None):
     """Zona aleasa: argumentul code, altfel DIVESPOT_AREA, altfel default_area din areas.json."""
     root = root.replace("\\", "/").rstrip("/")
@@ -327,7 +350,7 @@ def load(root, code=None):
         _fail(f"{AREA_ENV}='{code}' is not a valid area code (lowercase letters, digits, _)")
     if code not in data["areas"]:
         _fail(f"area '{code}' is not in areas.json; known areas: {', '.join(sorted(data['areas']))}")
-    seen = {}
+    seen, offsets = {}, {}
     for c, cfg in data["areas"].items():
         if not CODE_RE.match(c):
             _fail(f"areas.json: '{c}' is not a valid area code (lowercase letters, digits, _)")
@@ -335,6 +358,10 @@ def load(root, code=None):
         if out in seen:
             _fail(f"areas.json: areas '{seen[out]}' and '{c}' write to the same output_dir '{out}'")
         seen[out] = c
+        off = cfg.get("id_offset", 0)
+        if off in offsets:
+            _fail(f"areas.json: areas '{offsets[off]}' and '{c}' have the same id_offset {off}")
+        offsets[off] = c
     area = Area(root, code, data["areas"][code])
     blk = os.environ.get(BLOCK_ENV, "").strip()
     if area.n_blocks == 1:

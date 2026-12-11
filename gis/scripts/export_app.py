@@ -1,4 +1,11 @@
-"""Exporta punctele de saritura pentru aplicatia web (outputs/webapp/spots.js, WGS84).
+"""Exporta punctele de saritura pentru aplicatia web (WGS84).
+
+  <zona>/webapp/spots.geojson     punctele zonei (pentru backend: python -m scripts.import_spots --area <zona> <fisier>);
+                                  pentru east_coast: outputs/webapp/spots.geojson
+  <zona>/webapp/spots_meta.json   punctul de val, statisticile lunare, unde sunt dalele 3D
+  outputs/webapp/spots.js         toate zonele exportate (prototipul 3D), refacut la fiecare rulare
+Numarul unui punct este fid + id_offset al zonei (areas.json), unic intre zone: prototipul il foloseste in #punct-<n>,
+backendul il pastreaza ca source_id.
 
     exec(open(QgsProject.instance().homePath() + "/scripts/export_app.py", encoding="utf-8").read())
 
@@ -33,9 +40,10 @@ def _load_area():
 
 
 AREA = _load_area()
+import sys as _sys
+_ac = _sys.modules["area_config"]
 
-OUT = AREA.path("webapp")
-os.makedirs(OUT, exist_ok=True)
+OUT = AREA.outdir("webapp")
 
 src = osr.SpatialReference(); src.ImportFromEPSG(25831)
 dst = osr.SpatialReference(); dst.ImportFromEPSG(4326)
@@ -77,7 +85,9 @@ for f in ds.GetLayer("spots"):
     jg = jumps[f.GetFID()]
     llon, llat, _ = TR.TransformPoint(*jg.GetPoint_2D(1))
     props = {k: f.GetField(k) for k in KEEP if f.GetFieldIndex(k) >= 0}
-    props["id"] = f.GetFID()
+    if f.GetFID() >= _ac.ID_STEP:
+        raise ValueError(f"spot fid {f.GetFID()} >= {_ac.ID_STEP}: too many spots for one id_offset step")
+    props["id"] = f.GetFID() + AREA.id_offset
     # in GeoPackage e text JSON; in aplicatie ajunge ca lista: [{"code", "severity", "values"}, ...]
     if f.GetFieldIndex("issue_codes") >= 0:
         props["issue_codes"] = json.loads(f.GetField("issue_codes") or "[]")
@@ -102,16 +112,36 @@ for f in ds.GetLayer("spots"):
                   "properties": props})
 ds = None
 
-meta = {"generated": __import__("datetime").date.today().isoformat(),
-        "wave_point": AREA.wave_point,
-        "s2_monthly": _load(AREA.path("s2", "s2_monthly.json")) or None, "sst_monthly": sst or None,
-        "best_rule": {"calm_min_pct": CALM_MIN, "sst_min_c": SST_MIN, "foam_max_pct": FOAM_MAX}}
-with open(f"{OUT}/spots.js", "w", encoding="utf-8") as fh:
-    fh.write("window.SPOTS = ")
-    json.dump({"type": "FeatureCollection", "features": feats}, fh, ensure_ascii=False)
-    fh.write(";\nwindow.META = ")
-    json.dump(meta, fh, ensure_ascii=False)
-    fh.write(";\n")
+BEST_RULE = {"calm_min_pct": CALM_MIN, "sst_min_c": SST_MIN, "foam_max_pct": FOAM_MAX}
+meta = {"name": AREA.name, "wave_point": AREA.wave_point, "tiles": AREA.tiles_url,
+        "s2_monthly": _load(AREA.path("s2", "s2_monthly.json")) or None, "sst_monthly": sst or None}
 with open(f"{OUT}/spots.geojson", "w", encoding="utf-8") as fh:
     json.dump({"type": "FeatureCollection", "features": feats}, fh, ensure_ascii=False)
+with open(f"{OUT}/spots_meta.json", "w", encoding="utf-8") as fh:
+    json.dump(meta, fh, ensure_ascii=False)
 print("exportat:", len(feats), "puncte ->", OUT)
+
+# prototipul: toate zonele exportate pana acum, fiecare punct cu zona lui
+all_feats, areas_meta = [], {}
+for code in _ac.all_codes(AREA.root):
+    a = AREA if code == AREA.code else _ac.Area(AREA.root, code, _ac.read_config(AREA.root)["areas"][code])
+    gj, mj = a.path("webapp", "spots.geojson"), a.path("webapp", "spots_meta.json")
+    if not (os.path.exists(gj) and os.path.exists(mj)):
+        print(f"  zona {code}: neexportata inca, lipseste din spots.js")
+        continue
+    fs = json.load(open(gj, encoding="utf-8"))["features"]
+    for ft in fs:
+        ft["properties"]["area"] = code
+    all_feats += fs
+    areas_meta[code] = json.load(open(mj, encoding="utf-8"))
+    print(f"  spots.js: {code} {len(fs)} puncte")
+ids = [ft["properties"]["id"] for ft in all_feats]
+if len(ids) != len(set(ids)):
+    raise ValueError("duplicate spot numbers across areas: check id_offset in areas.json")
+with open(f"{AREA.web}/spots.js", "w", encoding="utf-8") as fh:
+    fh.write("window.SPOTS = ")
+    json.dump({"type": "FeatureCollection", "features": all_feats}, fh, ensure_ascii=False)
+    fh.write(";\nwindow.META = ")
+    json.dump({"generated": __import__("datetime").date.today().isoformat(), "best_rule": BEST_RULE,
+               "areas": areas_meta}, fh, ensure_ascii=False)
+    fh.write(";\n")

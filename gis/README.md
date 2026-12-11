@@ -150,6 +150,26 @@ Options per area in `areas.json`:
   mask decide, and where there is no LiDAR either, the nearest clear Planet pixel (so no-data beyond the order's
   coastal strip counts as sea offshore and as land inland). The cliff sea mask already falls back to LiDAR
   water points (class 9) where Planet has no data.
+- `id_offset`: added to the pipeline's spot numbers (1, 2, ...) in the web data, so numbers stay unique across
+  areas: the 3D prototype links to `#punct-<number>` and the backend keeps it as `source_id`. A multiple of
+  100000, different for every area (`east_coast` 0, `porto_cristo` 100000).
+- `tiles_url` (optional): where the browser loads the area's 3D tiles from, ending in `/`; a URL on another server
+  once they are hosted elsewhere. Default: the local folder below.
+
+**Web data layout** (`outputs/webapp/`, served by the frontend as `/gis-prototype`):
+
+| Path | What | In git |
+| --- | --- | --- |
+| `index.html`, `viewer3d.js`, `deep-link.js`, `tiles-base.js`, `translations.js` | 3D prototype, shared by all areas | yes |
+| `spots.js` | every exported area's spots (each with its `area`) and `META.areas` (wave point, tile address) | yes |
+| `spots.geojson`, `spots_meta.json` | `east_coast` spots for the backend import; other areas: `outputs/areas/<area>/webapp/` | yes |
+| `tiles/` | `east_coast` 3D tiles | yes |
+| `tiles/<area>/` | other areas' 3D tiles | no (ignored; host them separately) |
+| `layers/layers.json` | map layers, version 2: per layer one legend and one image per area | yes |
+| `layers/*.png`, `layers/<area>/*.png` | layer images of `east_coast` / other areas, each cut at its `layer_clip` | yes |
+
+Import an area into the backend (from `backend/`, dry run first):
+`python -m scripts.import_spots --area porto_cristo ../gis/outputs/areas/porto_cristo/webapp/spots.geojson --dry-run`
 
 ### Running steps headless (Flatpak QGIS on Linux)
 
@@ -172,6 +192,16 @@ QGIS. Check with
 `flatpak run --env=PYTHONPATH=$PWD/tools/pylib-flatpak --command=python3 org.qgis.qgis -c "import scipy, matplotlib"`.
 If your QGIS has a different Python version, change `--python-version`/`--abi` to match
 (`flatpak run --command=python3 org.qgis.qgis --version`).
+
+## Known issues
+
+- **Ortho values shift slightly when an area is split into blocks.** Running `east_coast` as two blocks (300 m
+  margin) instead of one gives the same 132 spots with the same safety, difficulty and warnings, but the orthophoto
+  values (`ortho_rock_m2`, `ortho_foam_pct`, `ortho_bottomvis_pct`, ...) change on about 44 spots, by at most 5.4 m²
+  or 5 percentage points. Part of it is explained: a one-block run treats the end of the LiDAR data as coast, so sea
+  within 30 m of it falls in the coastal band, while a block sees the Planet sea continuing past that edge. That does
+  not explain all of it: the changed spots lie a median of about 500 m from the east edge of the LiDAR, and the rest
+  of the cause has not been found.
 
 ## Team
 

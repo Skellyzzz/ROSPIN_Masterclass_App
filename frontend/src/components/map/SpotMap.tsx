@@ -146,15 +146,15 @@ export default function SpotMap({ spots, allSpots }: { spots: SpotFeature[]; all
             {basemap === 'satellite'
                 ? <TileLayer key="satellite" url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}" attribution="Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community" />
                 : <TileLayer key="osm" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution="&copy; OpenStreetMap contributors" />}
-            {activeLayer && (
+            {activeLayer?.images.map((image) => (
                 <ImageOverlay
-                    key={activeLayer.id}
-                    url={activeLayer.url}
-                    bounds={activeLayer.bounds}
+                    key={`${activeLayer.id}:${image.url}`}
+                    url={image.url}
+                    bounds={image.bounds}
                     opacity={OVERLAY_OPACITY}
                     zIndex={250}
                 />
-            )}
+            ))}
             <MapViewport spots={allSpots} />
             {spots.filter(({ geometry }) => {
                 const [lon, lat] = geometry.coordinates

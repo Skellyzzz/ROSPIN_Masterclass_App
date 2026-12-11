@@ -40,6 +40,14 @@ def test_match_pairs_closest_first_and_once():
     assert match(new, old, max_m=10) == {0: 8, 1: 7}
 
 
+def test_block_edge_warning_is_a_known_code():
+    # cliff_analysis.py writes it when a swim-route search reaches the edge of a processing block
+    issue = {"code": "exit_may_be_farther", "severity": "warning", "values": {}}
+    assert import_spots.check_issues([issue]) == [issue]
+    with pytest.raises(import_spots.UnknownCode):
+        import_spots.check_issues([{"code": "not_a_code", "severity": "warning", "values": {}}])
+
+
 def feature(source_id: int, lon_lat: tuple[float, float], safety: int = 1) -> dict:
     return {
         "type": "Feature",

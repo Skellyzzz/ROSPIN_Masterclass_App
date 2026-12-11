@@ -1,11 +1,13 @@
 // Macheta 3D a unui punct de saritura: modelul texturat (suprafata LiDAR + ortofoto, fundul marii din satelit) si/sau
 // norul de puncte LiDAR, curba saltului, intrarea in apa si traseul de inot pana la iesire.
-// Datele vin din dale comune de 50 m (tiles/, scripts/export_tiles.py): macheta cere doar dalele din cercul ei,
+// Datele vin din dale comune de 50 m (tiles/ sau tiles/<zona>/, adresa din META.areas[zona].tiles; scripts/export_tiles.py):
+// macheta cere doar dalele din cercul ei,
 // le asambleaza intr-un singur model, iar punctele vecine refolosesc dalele deja descarcate.
 // three.js se incarca doar la prima deschidere.
 // Coordonate locale: origine = punctul de desprindere la nivelul marii; three: x = est, y = sus, z = -nord.
 
 import { openLinkedSpot } from "./deep-link.js";
+import { tilesBase } from "./tiles-base.js";
 
 const $ = id => document.getElementById(id);
 const G = 9.81, KICK = 1.5;          // m/s^2; viteza verticala initiala tipica la desprindere (m/s)
@@ -16,7 +18,8 @@ function hasWebGL() {
 }
 if (!hasWebGL()) window.NO3D = true;
 
-let T = null, Orbit = null, ctx = null, tIndex = null, current = null, seq = null, raf = 0;
+let T = null, Orbit = null, ctx = null, current = null, seq = null, raf = 0;
+const tIndex = new Map();            // adresa dalelor zonei -> Promise({ idx, spots, base })
 const tcache = new Map();            // url -> Promise (fisierele dalelor, comune tuturor machetelor)
 const NEAR_R = 38;                   // m: in jurul saltului se descarca si punctele de detaliu (.p1)
 // moduri: hibrid (model 3D solid + discurile norului de puncte deasupra), model 3D, doar puncte
@@ -25,11 +28,13 @@ const MODE_NAME = { hybrid: "◐ Hybrid", model: "⛰ 3D model", cloud: "⁘ Poi
 let mode = (() => { try { const m = localStorage.getItem("v3dmode"); return MODES.includes(m) ? m : "hybrid"; }
                     catch (e) { return "hybrid"; } })();
 
-async function loadIndex() {
-  if (!tIndex) tIndex = Promise.all([fetch("tiles/index.json").then(r => r.json()),
-                                     fetch("tiles/spots.json").then(r => r.json())])
-    .then(([idx, spots]) => ({ idx, spots }));
-  return tIndex;
+// fiecare zona are dalele ei (fara zona: tiles/, ca la east_coast); adresa poate fi si un URL (alt server)
+async function loadIndex(area) {
+  const base = tilesBase(window.META, area);
+  if (!tIndex.has(base)) tIndex.set(base, Promise.all([fetch(`${base}index.json`).then(r => r.json()),
+                                                       fetch(`${base}spots.json`).then(r => r.json())])
+    .then(([idx, spots]) => ({ idx, spots, base })));
+  return tIndex.get(base);
 }
 const getBuf = url => {
   if (!tcache.has(url)) tcache.set(url, fetch(url).then(r => { if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.arrayBuffer(); }));
@@ -58,24 +63,25 @@ function tilesFor(meta, I) {
     }
   return { all, near };
 }
-async function fetchBase(id) {
-  const I = await loadIndex();
-  const { all, near } = tilesFor(I.spots[id], I);
+async function fetchBase(p) {
+  const I = await loadIndex(p.area);
+  const { all, near } = tilesFor(I.spots[p.id], I);
   const pts = mode !== "model";
   return Promise.all(all.map(([, , k]) => {
     const [n0, n1] = I.idx.tiles[k];
-    return Promise.all([getBuf(`tiles/${k}.h`), getImg(`tiles/${k}.jpg`),
-      pts && n0 ? getBuf(`tiles/${k}.p0`) : null, pts && n1 && near.has(k) ? getBuf(`tiles/${k}.p1`) : null]);
+    const u = `${I.base}${k}`;
+    return Promise.all([getBuf(`${u}.h`), getImg(`${u}.jpg`),
+      pts && n0 ? getBuf(`${u}.p0`) : null, pts && n1 && near.has(k) ? getBuf(`${u}.p1`) : null]);
   }));
 }
-window.prefetch3D = p => { loadIndex(); import("three").catch(() => {}); fetchBase(p.id).catch(() => null); return null; };
+window.prefetch3D = p => { loadIndex(p.area); import("three").catch(() => {}); fetchBase(p).catch(() => null); return null; };
 
 // asamblarea machetei din dale: o singura grila de cote, o singura textura, un singur set de puncte
-async function assemble(meta, id) {
-  const I = await loadIndex();
+async function assemble(meta, p) {
+  const I = await loadIndex(p.area);
   const TS = I.idx.tile, U = I.idx.unit, [ox, oy] = meta.origin, [cx, cy, R] = meta.circle;
   const { all, near } = tilesFor(meta, I);
-  const data = await fetchBase(id);
+  const data = await fetchBase(p);
   // cote: grila la 1 m (2 m pentru machete foarte mari), aliniata la metri intregi
   const res = Math.max(1, Math.ceil(2 * R / 300));
   const X0 = Math.floor(ox + cx - R - 1), Y1 = Math.ceil(oy + cy + R + 1);
@@ -466,11 +472,11 @@ function buildDiorama(hAt, cx, cz, R, yOff) {
   return grp;
 }
 
-async function buildBase(meta, id) {
+async function buildBase(meta, p) {
   let obj;
   const c = meta.circle || [0, 0, 60];
   ctx.clip.value.set(c[0], -c[1], c[2]);         // (x = est, z = -nord, raza)
-  const A = await assemble(meta, id);
+  const A = await assemble(meta, p);
   if (mode === "hybrid" && A.cloud) {
     // suprafata texturata da "corpul" (nu se mai vede prin ea), discurile LiDAR dau textura deasupra;
     // polygonOffset impinge suprafata putin in spate, ca discurile de pe ea sa castige la adancime
@@ -791,11 +797,11 @@ async function open3D(p, pre) {
   $("loading3d").style.display = "block";
   if (!history.state || history.state.v3d !== p.id) history.pushState({ v3d: p.id }, "", `#punct-${p.id}`);
   try {
-    const [c, I] = await Promise.all([init(), loadIndex(), fetchBase(p.id)]);
+    const [c, I] = await Promise.all([init(), loadIndex(p.area), fetchBase(p)]);
     if (current !== p) return;
     const meta = I.spots[p.id];
     if (!meta) throw new Error("no 3D data");
-    const base = await buildBase(meta, p.id);
+    const base = await buildBase(meta, p);
     if (current !== p) return;
     ctx.resize();
     clearScene();
@@ -839,8 +845,8 @@ $("mode3d").addEventListener("click", async () => {
   try { localStorage.setItem("v3dmode", mode); } catch (e) { /* fara stocare: ramane doar pe sesiune */ }
   modeLabel();
   if (!current || !ctx) return;
-  const p = current, I = await loadIndex();
-  const base = await buildBase(I.spots[p.id], p.id);
+  const p = current, I = await loadIndex(p.area);
+  const base = await buildBase(I.spots[p.id], p);
   if (current !== p) return;
   for (const o of ctx.dyn.children.filter(o => o.userData.base)) { ctx.dyn.remove(o); disposeObj(o); }
   ctx.dyn.add(base);

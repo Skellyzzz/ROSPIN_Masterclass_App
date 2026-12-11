@@ -19,6 +19,8 @@ for (const { properties: p } of window.SPOTS.features) {
 assert.strictEqual(JSON.stringify(window.SPOTS), before);
 assert.strictEqual(translate("issues", "adancime (conservator) ~0 m < 6 m necesari"), "depth (conservative) ~0 m < 6 m required");
 assert.strictEqual(translate("open_sector", "NE-SSV"), "NE-SSW");
+assert.strictEqual(translate("issues", "malul de iesire atinge marginea zonei analizate; iesirea reala poate fi mai departe decat arata traseul"),
+  "the exit shore reaches the edge of the analysed area; the real exit may be farther than the route shows");
 assert.strictEqual(translate("open_sector", "inchis"), "closed");
 assert.strictEqual(translate("issues", "unknown warning 12 m"), "unknown warning 12 m");
 assert.strictEqual(translate("place_name", "nisip"), "nisip");

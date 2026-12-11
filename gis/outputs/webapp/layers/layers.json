@@ -1,21 +1,10 @@
 {
-  "version": 1,
+  "version": 2,
   "crs": "EPSG:4326",
   "layers": [
     {
       "id": "estimated_depth",
       "name": "Estimated Water Depth (m)",
-      "url": "layers/estimated_depth.png",
-      "bounds": [
-        [
-          39.471341,
-          3.282942
-        ],
-        [
-          39.506309,
-          3.394075
-        ]
-      ],
       "legend": {
         "type": "gradient",
         "unit": "m",
@@ -48,22 +37,27 @@
             "label": "20 m"
           }
         ]
-      }
+      },
+      "images": [
+        {
+          "area": "east_coast",
+          "url": "layers/estimated_depth.png",
+          "bounds": [
+            [
+              39.471341,
+              3.282942
+            ],
+            [
+              39.506309,
+              3.394075
+            ]
+          ]
+        }
+      ]
     },
     {
       "id": "turbidity",
       "name": "Water Turbidity (FNU)",
-      "url": "layers/turbidity.png",
-      "bounds": [
-        [
-          39.471341,
-          3.282942
-        ],
-        [
-          39.506309,
-          3.394075
-        ]
-      ],
       "legend": {
         "type": "gradient",
         "unit": "FNU",
@@ -96,22 +90,27 @@
             "label": "6 FNU"
           }
         ]
-      }
+      },
+      "images": [
+        {
+          "area": "east_coast",
+          "url": "layers/turbidity.png",
+          "bounds": [
+            [
+              39.471341,
+              3.282942
+            ],
+            [
+              39.506309,
+              3.394075
+            ]
+          ]
+        }
+      ]
     },
     {
       "id": "foam_frequency",
       "name": "Summer Foam Frequency (%)",
-      "url": "layers/foam_frequency.png",
-      "bounds": [
-        [
-          39.482083,
-          3.274543
-        ],
-        [
-          39.506304,
-          3.322878
-        ]
-      ],
       "legend": {
         "type": "gradient",
         "unit": "%",
@@ -144,22 +143,27 @@
             "label": "25 %"
           }
         ]
-      }
+      },
+      "images": [
+        {
+          "area": "east_coast",
+          "url": "layers/foam_frequency.png",
+          "bounds": [
+            [
+              39.482083,
+              3.274543
+            ],
+            [
+              39.506304,
+              3.322878
+            ]
+          ]
+        }
+      ]
     },
     {
       "id": "seabed_type",
       "name": "Seabed Habitat Type",
-      "url": "layers/seabed_type.png",
-      "bounds": [
-        [
-          39.488216,
-          3.290719
-        ],
-        [
-          39.506264,
-          3.302422
-        ]
-      ],
       "legend": {
         "type": "categorical",
         "items": [
@@ -199,22 +203,27 @@
             "label": "Other"
           }
         ]
-      }
+      },
+      "images": [
+        {
+          "area": "east_coast",
+          "url": "layers/seabed_type.png",
+          "bounds": [
+            [
+              39.488216,
+              3.290719
+            ],
+            [
+              39.506264,
+              3.302422
+            ]
+          ]
+        }
+      ]
     },
     {
       "id": "wave_exposure",
       "name": "Summer Wave Exposure (% > 0.5 m)",
-      "url": "layers/wave_exposure.png",
-      "bounds": [
-        [
-          39.471363,
-          3.282942
-        ],
-        [
-          39.506273,
-          3.394145
-        ]
-      ],
       "legend": {
         "type": "gradient",
         "unit": "%",
@@ -247,22 +256,27 @@
             "label": "50 %"
           }
         ]
-      }
+      },
+      "images": [
+        {
+          "area": "east_coast",
+          "url": "layers/wave_exposure.png",
+          "bounds": [
+            [
+              39.471363,
+              3.282942
+            ],
+            [
+              39.506273,
+              3.394145
+            ]
+          ]
+        }
+      ]
     },
     {
       "id": "sentinel2",
       "name": "Sentinel-2 Summer Turbidity (90th pct, FNU)",
-      "url": "layers/sentinel2.png",
-      "bounds": [
-        [
-          39.482083,
-          3.274543
-        ],
-        [
-          39.506304,
-          3.322878
-        ]
-      ],
       "legend": {
         "type": "gradient",
         "unit": "FNU",
@@ -295,7 +309,23 @@
             "label": "4 FNU"
           }
         ]
-      }
+      },
+      "images": [
+        {
+          "area": "east_coast",
+          "url": "layers/sentinel2.png",
+          "bounds": [
+            [
+              39.482083,
+              3.274543
+            ],
+            [
+              39.506304,
+              3.322878
+            ]
+          ]
+        }
+      ]
     }
   ]
 }

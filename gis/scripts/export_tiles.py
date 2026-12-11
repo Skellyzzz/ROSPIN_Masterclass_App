@@ -4,7 +4,7 @@ Rulare (mediul virtual: laspy[lazrs], rasterio, scipy, pillow, geopandas):
     .venv-icesat2/Scripts/python scripts/export_tiles.py   (din folderul proiectului)
 
 Grila: dale de TILE m aliniate la EPSG:25831 (cheia "ix_iy" = floor(E/TILE)_floor(N/TILE)); se exporta doar dalele
-atinse de macheta (cercul) vreunui punct. Pentru fiecare dala, in outputs/webapp/tiles/:
+atinse de macheta (cercul) vreunui punct. Pentru fiecare dala, in outputs/webapp/tiles/ (alte zone: tiles/<zona>/):
   <k>.h      cote int16 (unitate 2 cm), (TILE+1) x (TILE+1) varfuri la 1 m, randul 0 = nord, marginile comune
              cu dalele vecine. Uscat = suprafata LiDAR (cota maxima pe celula), mare = fundul estimat din satelit
              (sdb_cal_safe, conservator, ICESat-2), unde nu se vede -> 18 m
@@ -14,7 +14,7 @@ atinse de macheta (cercul) vreunui punct. Pentru fiecare dala, in outputs/webapp
   <k>.p1     restul punctelor (detaliu): int16 x3, RGB u8 x3, normala i8 x3, raza fina u8 -> 13 octeti/punct;
              se descarca doar pentru dalele de langa saritura
   index.json  marimea dalei, unitati, numarul de puncte pe dala
-  spots.json  pentru fiecare punct: originea (desprinderea, E/N), cota desprinderii, intrarea, traseul de inot,
+  spots.json  pentru fiecare punct (cheia = numarul din aplicatie, fid + id_offset): originea (desprinderea, E/N), cota desprinderii, intrarea, traseul de inot,
               iesirea si cercul machetei (coordonate locale, m fata de desprindere)
 Normalele (PCA pe 10 vecini) si razele discurilor se calculeaza cu o margine de 3 m in jurul dalei, ca sa nu apara
 cusaturi la marginea dalelor.
@@ -22,7 +22,6 @@ cusaturi la marginea dalelor.
 import io
 import json
 import os
-import shutil
 
 import geopandas as gpd
 import laspy
@@ -56,16 +55,18 @@ def _load_area():
 
 AREA = _load_area()
 
-OUT = AREA.path("webapp", "tiles")
+OUT = AREA.web_path(AREA.web_tiles)   # east_coast: outputs/webapp/tiles; alte zone: outputs/webapp/tiles/<zona>
 LAZ = AREA.laz_files()
 LID_B = AREA.lidar_bounds   # extinderea dalelor LiDAR ale zonei (EPSG:25831)
 TILE, TEX, UNIT, BUF, VOX0 = 50, 200, 0.02, 3.0, 1.0
 R_MIN, R_MAX, R_PAD = 45.0, 190.0, 16.0          # macheta: raza minima / maxima / margine in jurul scenei
 DEEP = 18.0
 
-if os.path.isdir(OUT):
-    shutil.rmtree(OUT)
-os.makedirs(OUT)
+# se sterg doar fisierele: sub tiles/ ale east_coast stau folderele celorlalte zone
+os.makedirs(OUT, exist_ok=True)
+for _f in os.listdir(OUT):
+    if os.path.isfile(f"{OUT}/{_f}"):
+        os.remove(f"{OUT}/{_f}")
 
 # ------------------------------------------------------------------ puncte LiDAR curatate
 dtm_ds = rasterio.open(AREA.raster("lidar", "dtm_1m.tif"))
@@ -115,7 +116,7 @@ for i in range(len(spots_l)):
     g0 = g0[(CL[g0] == 2) & (np.hypot(X[g0] - tx, Y[g0] - ty) <= 1.5)]
     hz = float(np.median(Z[g0])) if g0.size >= 3 else float(spots_l.iloc[i]["height_m"])
     loc = lambda x, y: [round(x - tx, 2), round(y - ty, 2)]   # noqa: E731
-    spots[fid] = {"origin": [round(tx, 2), round(ty, 2)], "takeoff": [0.0, 0.0, round(hz, 2)],
+    spots[fid + AREA.id_offset] = {"origin": [round(tx, 2), round(ty, 2)], "takeoff": [0.0, 0.0, round(hz, 2)],
                   "entry": loc(lx, ly) + [0.0], "swim": [loc(x, y) for x, y in route],
                   "exit": loc(*route[-1]) if route else None,
                   "circle": [round(ccx - tx, 2), round(ccy - ty, 2), round(cr, 2)]}
@@ -236,8 +237,8 @@ for (ix, iy) in sorted(need):
                 fh.write(q8r(rad_c[sel]).tobytes())
     tiles[k] = [int((inside & is0).sum()), int((inside & ~is0).sum())]
 
-json.dump({"tile": TILE, "unit": UNIT, "hres": 1, "tex_px": TEX, "bounds": LID_B, "tiles": tiles},
+json.dump({"tile": TILE, "unit": UNIT, "hres": 1, "tex_px": TEX, "bounds": LID_B, "tiles": tiles, "area": AREA.code},
           open(f"{OUT}/index.json", "w"))
-tot = sum(os.path.getsize(f"{OUT}/{f}") for f in os.listdir(OUT))
+tot = sum(os.path.getsize(f"{OUT}/{f}") for f in os.listdir(OUT) if os.path.isfile(f"{OUT}/{f}"))
 p1 = sum(os.path.getsize(f"{OUT}/{f}") for f in os.listdir(OUT) if f.endswith(".p1"))
 print(f"dale: {len(tiles)}; total {tot / 1e6:.0f} MB (din care detaliu p1: {p1 / 1e6:.0f} MB)", flush=True)

@@ -198,6 +198,7 @@ const en = {
         turbid_water: 'Murky water ({{turbidity_fnu, number}} FNU)',
         long_swim_to_exit: 'Long swim to the way out (about {{distance_m, number}} m)',
         no_exit_found: 'No way out of the water found in the analysed area',
+        exit_may_be_farther: 'The way out may be farther than shown: the search reached the edge of the analysed area',
     },
 }
 

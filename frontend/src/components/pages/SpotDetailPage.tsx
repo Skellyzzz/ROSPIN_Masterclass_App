@@ -19,7 +19,7 @@ function issueSource(code: string): string {
     if (code === 'rocky_seabed') return 'habitat'
     if (['too_shallow', 'depth_borderline', 'bottom_visible', 'dark_bottom', 'no_water_observation'].includes(code)) return 'depth'
     if (['turbid_water', 'frequent_foam', 'floating_algae'].includes(code)) return 'satellite'
-    if (['exit_swim', 'long_swim_to_exit', 'no_exit_found', 'needs_run_up', 'no_run_up', 'water_far', 'water_far_base_hazard', 'ledge_to_clear', 'crevasse_behind'].includes(code)) return 'lidar'
+    if (['exit_swim', 'long_swim_to_exit', 'no_exit_found', 'exit_may_be_farther', 'needs_run_up', 'no_run_up', 'water_far', 'water_far_base_hazard', 'ledge_to_clear', 'crevasse_behind'].includes(code)) return 'lidar'
     return 'analysis'
 }
 

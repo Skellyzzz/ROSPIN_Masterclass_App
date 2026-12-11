@@ -4,7 +4,7 @@
     safety_txt: [ ["Nesigur", "Unsafe"], ["Atentie - verifica", "Caution - check"], ["Promitator", "Promising"] ],
     bottom_txt: [ ["fund de nisip luminos (putin adanc)", "bright sandy bottom (shallow)"], ["fund vizibil", "bottom visible"], ["necunoscut", "unknown"] ],
     seabed_txt: [ ["nisip", "sand"], ["stanca cu alge", "rock with algae"], ["stanca cu alge + Posidonia", "rock with algae + Posidonia"], ["nisip + Posidonia", "sand + Posidonia"] ],
-    exit_type: [ ["stanca joasa", "low rock"], ["mal jos, aproape plat (plaja / platforma)", "low, nearly flat shore (beach / platform)"] ],
+    exit_type: [ ["stanca joasa", "low rock"], ["mal jos, aproape plat (plaja / platforma)", "low, nearly flat shore (beach / platform)"], ["nicio iesire gasita in zona LiDAR", "no exit found in the LiDAR area"] ],
     issues: [
       ["stanci emerse in zona de intrare (# m2)", "exposed rocks in the entry area (# m2)"],
       ["adancime (conservator) ~# m < # m necesari", "depth (conservative) ~# m < # m required"],
@@ -25,7 +25,10 @@
       ["adancime (conservator) ~# m, la limita (# m necesari)", "depth (conservative) ~# m, borderline (# m required)"],
       ["posibile roci submerse pe fund luminos (ortofoto, # m2)", "possible submerged rocks on a bright bottom (orthophoto, # m2)"],
       ["apa la # m pe orizontala (prag/stanci la baza)", "water # m away horizontally (ledge/rocks at the base)"],
-      ["pervaz la ~# m, # m lat, de depasit", "ledge at ~# m, # m wide, must be cleared"]
+      ["pervaz la ~# m, # m lat, de depasit", "ledge at ~# m, # m wide, must be cleared"],
+      ["nicio iesire din apa gasita in zona analizata", "no water exit found in the analysed area"],
+      ["nicio iesire in zona analizata; iesirea poate fi mai departe, dincolo de marginea zonei analizate", "no exit in the analysed area; the exit may be farther, beyond the edge of the analysed area"],
+      ["malul de iesire atinge marginea zonei analizate; iesirea reala poate fi mai departe decat arata traseul", "the exit shore reaches the edge of the analysed area; the real exit may be farther than the route shows"]
     ],
     exposure_txt: [ ["expunere moderata; vara #% din zile calme", "moderate exposure; #% of summer days calm"], ["expus la valuri; vara #% din zile calme", "exposed to waves; #% of summer days calm"], ["adapostit; vara #% din zile calme", "sheltered; #% of summer days calm"] ],
     access_txt: [ ["poteca langa punct; traseu de la parcare necunoscut (poteci OSM neconectate)", "path near the spot; route from parking unknown (OSM paths disconnected)"], ["poteca langa punct; ~# km de la parcare (~# min)", "path near the spot; ~# km from parking (~# min)"], ["cea mai apropiata poteca la ~# m; ~# km de la parcare (~# min)", "nearest path ~# m away; ~# km from parking (~# min)"], ["cea mai apropiata poteca la ~# m; traseu de la parcare necunoscut (poteci OSM neconectate)", "nearest path ~# m away; route from parking unknown (OSM paths disconnected)"] ]

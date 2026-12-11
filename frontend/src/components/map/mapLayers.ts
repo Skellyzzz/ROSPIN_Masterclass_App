@@ -29,18 +29,34 @@ export type LayerLegend = GradientLegend | CategoricalLegend
 
 export type MapBounds = [[number, number], [number, number]]
 
+// One picture of a layer, for one area (gis/scripts/export_layers.py cuts each area's picture at its border).
+export type LayerImage = {
+    area?: string
+    url: string
+    bounds: MapBounds
+}
+
 export type MapLayer = {
     id: string
     name: string
-    url: string
-    bounds: MapBounds
+    images: LayerImage[]
     legend: LayerLegend
+}
+
+// layers.json: version 2 lists images per layer; version 1 (one area) has url and bounds on the layer itself.
+type ManifestLayer = {
+    id?: unknown
+    name?: unknown
+    legend?: LayerLegend
+    images?: unknown
+    url?: unknown
+    bounds?: unknown
 }
 
 export type LayerManifest = {
     version: number
     crs: string
-    layers: MapLayer[]
+    layers: ManifestLayer[]
 }
 
 export const PROTOTYPE_BASE_PATH = '/gis-prototype'
@@ -70,6 +86,16 @@ function resolveLayerUrl(rawUrl: string): string {
     return `${PROTOTYPE_BASE_PATH}/${rawUrl.replace(/^\/+/, '')}`
 }
 
+function layerImages(layer: ManifestLayer): LayerImage[] {
+    const raw: unknown[] = Array.isArray(layer.images) ? layer.images : [{ url: layer.url, bounds: layer.bounds }]
+    return raw
+        .filter((image): image is LayerImage =>
+            Boolean(image)
+            && typeof (image as LayerImage).url === 'string'
+            && isValidBounds((image as LayerImage).bounds))
+        .map((image) => ({ ...image, url: resolveLayerUrl(image.url) }))
+}
+
 export async function loadMapLayers(signal?: AbortSignal): Promise<MapLayer[]> {
     if (typeof fetch !== 'function') return []
     try {
@@ -78,18 +104,19 @@ export async function loadMapLayers(signal?: AbortSignal): Promise<MapLayer[]> {
         const data = (await response.json()) as Partial<LayerManifest>
         if (!Array.isArray(data?.layers)) return []
         return data.layers
-            .filter((layer): layer is MapLayer =>
+            .filter((layer) =>
                 Boolean(layer)
                 && typeof layer.id === 'string'
                 && typeof layer.name === 'string'
-                && typeof layer.url === 'string'
-                && isValidBounds(layer.bounds)
                 && Boolean(layer.legend)
-                && (layer.legend.type === 'gradient' || layer.legend.type === 'categorical'))
+                && (layer.legend?.type === 'gradient' || layer.legend?.type === 'categorical'))
             .map((layer) => ({
-                ...layer,
-                url: resolveLayerUrl(layer.url),
+                id: layer.id as string,
+                name: layer.name as string,
+                legend: layer.legend as LayerLegend,
+                images: layerImages(layer),
             }))
+            .filter((layer) => layer.images.length > 0)
     } catch {
         return []
     }
