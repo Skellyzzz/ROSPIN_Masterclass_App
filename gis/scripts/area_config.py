@@ -13,6 +13,7 @@ import os
 import re
 
 AREA_ENV = "DIVESPOT_AREA"
+BLOCK_ENV = "DIVESPOT_BLOCK"                   # 1, 2, ... (doar zonele cu mai multe blocuri)
 CODE_RE = re.compile(r"^[a-z0-9_]+$")          # acelasi format ca Spot.area din backend
 TILE_RE = re.compile(r"^\d{3}-\d{4}$")         # <E km>-<N km> (coltul NV al dalei PNOA LiDAR)
 DATE_RE = re.compile(r"^\d{8}$")
@@ -22,7 +23,7 @@ MODELS = ("stumpf", "stumpf2", "lyzenga")         # modelele din calibrate_sdb.p
 COMBINE = ("min", "median")
 PLANET_NODATA = ("land", "lidar")
 REQUIRED = ("name", "output_dir", "bbox_ll", "lidar_tiles", "planet", "icesat2_polygon", "ortho_margin_m",
-            "s2_grid_32631", "wave_point", "depth", "edges")
+            "s2_grid_32631", "wave_point", "depth", "edges", "lidar_rasters", "lidar_blocks", "block_margin_m")
 
 
 class AreaConfigError(Exception):
@@ -67,6 +68,27 @@ class Area:
         if len(set(tiles)) != len(tiles):
             _fail(f"area '{code}': lidar_tiles has duplicates")
         self.lidar_tiles = list(tiles)
+        self.lidar_rasters = cfg["lidar_rasters"]
+        if self.lidar_rasters not in ("release", "pdal"):
+            _fail(f"area '{code}': lidar_rasters must be \"release\" (rasters from the GitHub Release) or \"pdal\" "
+                  "(built by lidar_rasters.py)")
+        blocks = cfg["lidar_blocks"]
+        if not (isinstance(blocks, list) and blocks and all(isinstance(b, list) and b for b in blocks)):
+            _fail(f"area '{code}': lidar_blocks must be a list of tile lists, e.g. [[\"525-4372\", \"525-4373\"]]")
+        flat = [t for b in blocks for t in b]
+        if sorted(flat) != sorted(self.lidar_tiles):
+            extra = sorted(set(flat) - set(self.lidar_tiles)); miss = sorted(set(self.lidar_tiles) - set(flat))
+            dup = sorted({t for t in flat if flat.count(t) > 1})
+            _fail(f"area '{code}': every LiDAR tile must be in exactly one block "
+                  f"(not in lidar_tiles: {extra}, in no block: {miss}, in several blocks: {dup})")
+        self.lidar_blocks = [list(b) for b in blocks]
+        self.block_margin_m = float(cfg["block_margin_m"])
+        if not (0 <= self.block_margin_m <= 1000) or self.block_margin_m % 10:
+            # pdal_wrench rotunjeste limitele la 6 cifre semnificative (10 m pe axa N)
+            _fail(f"area '{code}': block_margin_m must be a multiple of 10 m between 0 and 1000")
+        if len(blocks) > 1 and self.block_margin_m == 0:
+            _fail(f"area '{code}': an area with several blocks needs block_margin_m > 0 (spots near block edges)")
+        self.block = None                          # ales in load() (DIVESPOT_BLOCK); 1 pentru un singur bloc
 
         pl = cfg["planet"]
         for k in ("folder", "dates", "reference_date"):
@@ -157,14 +179,62 @@ class Area:
         boxes = [self.tile_box(t) for t in self.lidar_tiles]
         return (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
 
-    def laz_files(self, check=True):
-        files = [f"{self.root}/PNOA_2024_BAL_{t}_H31_NPC03.laz" for t in self.lidar_tiles]
+    def laz_files(self, check=True, tiles=None):
+        files = [f"{self.root}/PNOA_2024_BAL_{t}_H31_NPC03.laz" for t in (tiles or self.lidar_tiles)]
         if check:
             missing = [os.path.basename(f) for f in files if not os.path.exists(f)]
             if missing:
                 _fail(f"area '{self.code}': LiDAR tiles not found in {self.root}: {', '.join(missing)} "
                       "(download them from the CNIG centre de descargas, see README -> Getting the data)")
         return files
+
+    # ---------------------------------------------------------------- blocuri de procesare
+    @property
+    def n_blocks(self):
+        return len(self.lidar_blocks)
+
+    def require_block(self):
+        """Pasii pe bloc (lidar_rasters, ortofoto, seabed_type, cliff_analysis) cer un bloc ales."""
+        if self.block is None:
+            _fail(f"area '{self.code}' has {self.n_blocks} processing blocks: set {BLOCK_ENV} to 1..{self.n_blocks} "
+                  f"(or use tools/run_area.sh, which loops over them)")
+        return self.block
+
+    @property
+    def block_dir(self):
+        """Folderul blocului: folderul zonei daca are un singur bloc, altfel <zona>/blocks/<n>."""
+        if self.n_blocks == 1:
+            return self.out
+        return f"{self.out}/blocks/{self.require_block()}"
+
+    def bpath(self, *parts):
+        """Cale in folderul blocului ales, ex. AREA.bpath("lidar", "dtm_1m.tif")."""
+        return "/".join([self.block_dir] + [p.strip("/") for p in parts])
+
+    def block_core(self, block=None):
+        """Extinderea dalelor blocului (EPSG:25831): punctele gasite aici apartin blocului."""
+        tiles = self.lidar_blocks[(block or self.require_block()) - 1]
+        boxes = [self.tile_box(t) for t in tiles]
+        return (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
+
+    def block_work(self, block=None):
+        """Extinderea de lucru a blocului: nucleul + block_margin_m de jur imprejur."""
+        x0, y0, x1, y1 = self.block_core(block)
+        m = self.block_margin_m
+        return (x0 - m, y0 - m, x1 + m, y1 + m)
+
+    def block_tiles(self, block=None):
+        """Dalele zonei care ating extinderea de lucru a blocului (nucleu + margine)."""
+        x0, y0, x1, y1 = self.block_work(block)
+        return [t for t in self.lidar_tiles
+                if self.tile_box(t)[0] < x1 and self.tile_box(t)[2] > x0 and self.tile_box(t)[1] < y1 and self.tile_box(t)[3] > y0]
+
+    def raster(self, *parts):
+        """Raster la nivel de zona: <nume>.tif sau, pentru zonele cu blocuri, mozaicul <nume>.vrt (merge_blocks.py)."""
+        p = self.path(*parts)
+        if not os.path.exists(p) and p.endswith(".tif") and os.path.exists(p[:-4] + ".vrt"):
+            return p[:-4] + ".vrt"
+        return p
 
     # ---------------------------------------------------------------- Planet
     def first_scene(self, date):
@@ -210,7 +280,7 @@ class Area:
         import numpy as np
         from osgeo import gdal
         from scipy import ndimage
-        pv, sm = self.path("water", "planet_valid.tif"), self.path("lidar", "sea_mask_1m.tif")
+        pv, sm = self.path("water", "planet_valid.tif"), self.raster("lidar", "sea_mask_1m.tif")
         for p in (pv, sm):
             if not os.path.exists(p):
                 _fail(f"area '{self.code}': edges.planet_nodata = lidar needs {p} (run water_products.py and "
@@ -229,7 +299,8 @@ class Area:
         return np.where(valid, ~water, np.where(lid != 255, lid == 0, nearest_land))
 
     def describe(self):
-        return f"[area] {self.code} ({self.name}) -> {self.out}"
+        b = "" if self.block is None or self.n_blocks == 1 else f", block {self.block}/{self.n_blocks}"
+        return f"[area] {self.code} ({self.name}{b}) -> {self.out}"
 
 
 def read_config(root):
@@ -265,5 +336,12 @@ def load(root, code=None):
             _fail(f"areas.json: areas '{seen[out]}' and '{c}' write to the same output_dir '{out}'")
         seen[out] = c
     area = Area(root, code, data["areas"][code])
+    blk = os.environ.get(BLOCK_ENV, "").strip()
+    if area.n_blocks == 1:
+        area.block = 1
+    elif blk:
+        if not (blk.isdigit() and 1 <= int(blk) <= area.n_blocks):
+            _fail(f"{BLOCK_ENV}='{blk}': area '{code}' has blocks 1..{area.n_blocks}")
+        area.block = int(blk)
     print(area.describe(), flush=True)
     return area

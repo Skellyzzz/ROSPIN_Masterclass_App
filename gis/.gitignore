@@ -33,3 +33,13 @@ lidar_tiles_local.txt
 
 # --- runner headless: pachetele instalate pentru Flatpak QGIS (vezi tools/flatpak-pylib.txt)
 tools/pylib-flatpak/
+
+# --- alte zone (areas.json): aceleasi reguli ca pentru east_coast, in outputs/areas/<zona>/
+outputs/areas/*/water/
+outputs/areas/*/lidar/
+outputs/areas/*/ortho/
+outputs/areas/*/seabed/
+outputs/areas/*/blocks/
+outputs/areas/*/s2/*
+!outputs/areas/*/s2/*.json
+outputs/areas/*/icesat2/*.parquet

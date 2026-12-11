@@ -31,13 +31,14 @@ def _load_area():
 
 AREA = _load_area()
 
-OUT = AREA.path("ortho")
+AREA.require_block()
+OUT = AREA.bpath("ortho")          # ortofoto pe bloc (extinderea de lucru a blocului)
 os.makedirs(f"{OUT}/tiles", exist_ok=True)
 URL = "https://www.ign.es/wms-inspire/pnoa-ma"
 RES = 0.25
 _M = AREA.ortho_margin_m
-X0, Y0, X1, Y1 = (AREA.lidar_bounds[0] - _M, AREA.lidar_bounds[1] - _M,
-                  AREA.lidar_bounds[2] + _M, AREA.lidar_bounds[3] + _M)   # zona LiDAR + 20 m
+_B = AREA.block_work()               # dalele blocului + block_margin_m (east_coast: zona LiDAR)
+X0, Y0, X1, Y1 = (_B[0] - _M, _B[1] - _M, _B[2] + _M, _B[3] + _M)   # + 20 m
 TW, TH = 520, 510                                    # m pe tile -> 2080 x 2040 px (< 4096)
 
 tiles = []

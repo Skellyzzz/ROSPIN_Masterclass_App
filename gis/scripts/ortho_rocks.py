@@ -41,8 +41,9 @@ def _load_area():
 
 AREA = _load_area()
 
-O = AREA.path("ortho")
-L = AREA.path("lidar")
+AREA.require_block()
+O = AREA.bpath("ortho")            # ortofoto si rezultatele pe bloc
+L = AREA.bpath("lidar")            # masca marii a blocului (lidar_rasters.py)
 PX = 0.25
 BAND_M = 30
 EDGE_SKIP_M = 1.0
@@ -62,6 +63,12 @@ sea = np.zeros((H, W), bool)
 sea[oy:oy + sea1.shape[0] * 4, ox:ox + sea1.shape[1] * 4] = np.repeat(np.repeat(sea1, 4, 0), 4, 1)
 d_land = ndimage.distance_transform_edt(sea) * PX
 band = sea & (d_land >= EDGE_SKIP_M) & (d_land <= BAND_M)
+# fara ortofoto (petice negre >= 25 m2, ex. marginea descarcarii): nu e stanca, se exclude
+_black = (rgb == 0).all(0)
+_bl, _nb = ndimage.label(_black)
+if _nb:
+    _bs = ndimage.sum(_black, _bl, range(1, _nb + 1))
+    band &= ~np.isin(_bl, np.nonzero(_bs >= 400)[0] + 1)
 
 V = rgb.max(0)
 Vmin = rgb.min(0)

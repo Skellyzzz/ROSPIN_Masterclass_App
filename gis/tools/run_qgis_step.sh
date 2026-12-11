@@ -2,7 +2,7 @@
 # Run one pipeline step headless in the Flatpak QGIS 4.4 (org.qgis.qgis), like the QGIS Python console.
 #   gis/tools/run_qgis_step.sh <script name without .py>          e.g. cliff_analysis
 #   DIVESPOT_AREA=porto_cristo gis/tools/run_qgis_step.sh water_products
-# Options (environment): DIVESPOT_AREA (default from areas.json), DIVESPOT_PYLIB (default gis/tools/pylib-flatpak),
+# Options (environment): DIVESPOT_AREA (default from areas.json), DIVESPOT_BLOCK (block steps), DIVESPOT_PYLIB (default gis/tools/pylib-flatpak),
 # DIVESPOT_LOG_DIR (default ~/divespot_logs). The log is <step>_<area>_<time>.log; the exit code is the step's.
 set -o pipefail
 STEP="${1:?usage: run_qgis_step.sh <script name without .py>}"
@@ -16,9 +16,10 @@ flatpak info org.qgis.qgis >/dev/null 2>&1 || { echo "Flatpak QGIS (org.qgis.qgi
 ENVS=(--env=PYTHONPATH="/app/share/qgis/python:$PYLIB" --env=QT_QPA_PLATFORM=offscreen --env=PYTHONUNBUFFERED=1
       --env=MPLBACKEND=Agg)
 [ -n "${DIVESPOT_AREA:-}" ] && ENVS+=(--env=DIVESPOT_AREA="$DIVESPOT_AREA")
+[ -n "${DIVESPOT_BLOCK:-}" ] && ENVS+=(--env=DIVESPOT_BLOCK="$DIVESPOT_BLOCK")
 [ -n "${DIVESPOT_ROOT:-}" ] && ENVS+=(--env=DIVESPOT_ROOT="$DIVESPOT_ROOT")
 mkdir -p "$LOGDIR"
-LOG="$LOGDIR/${STEP}_${DIVESPOT_AREA:-default}_$(date +%Y%m%d_%H%M%S).log"
+LOG="$LOGDIR/${STEP}_${DIVESPOT_AREA:-default}${DIVESPOT_BLOCK:+_b$DIVESPOT_BLOCK}_$(date +%Y%m%d_%H%M%S).log"
 echo "log: $LOG"
 flatpak run "${ENVS[@]}" --command=python3 org.qgis.qgis "$GIS/tools/run_qgis_step.py" \
   "$GIS/cliff_dive_spot_finder.qgz" "$STEP" 2>&1 \

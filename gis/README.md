@@ -64,23 +64,40 @@ to Extreme (> 20 m).
 
 ## How it works
 
-| Step | Script | Runs in |
-| --- | --- | --- |
-| 1 | `water_products.py` – water mask, corrections, turbidity, chlorophyll, depth ratio, seabed classes from Planet | QGIS |
-| 2 | `fetch_icesat2_atl24.py` – ICESat-2 bottom photons via SlideRule | venv |
-| 3 | `calibrate_sdb.py` – calibrates the Planet depth on ICESat-2 (Stumpf / Lyzenga, leave-one-track-out) | QGIS |
-| 4 | `fetch_pnoa_ortho.py` – 25 cm orthophoto from the IGN WMS | QGIS |
-| 5 | `ortho_rocks.py` – rocks, foam and dark objects at the cliff foot | QGIS |
-| 6 | `seabed_type.py` – seabed type from the IDEIB habitat map | QGIS |
-| 7 | `cliff_analysis.py` – terrain analysis, jump spots, swim routes, safety and difficulty | QGIS |
-| 8 | `wave_exposure.py` – wave exposure and monthly calm days per spot | QGIS |
-| 9 | `osm_access.py` – access from OpenStreetMap | QGIS |
-| 10 | `s2_timeseries.py` – Sentinel-2 monthly statistics | venv |
-| 11 | `export_app.py`, `export_tiles.py`, `export_layers.py` – web app data, 3D tiles and map layers | QGIS / venv / QGIS |
-| 12 | `load_layers.py` – loads and styles all layers in the QGIS project | QGIS |
+| Step | Script | Runs in | Per |
+| --- | --- | --- | --- |
+| 1 | `water_products.py` – water mask, corrections, turbidity, chlorophyll, depth ratio, seabed classes from Planet | QGIS | area |
+| 2 | `fetch_icesat2_atl24.py` – ICESat-2 bottom photons via SlideRule (needs `SLIDERULE_GITHUB_TOKEN`) | venv | area |
+| 3 | `calibrate_sdb.py` – calibrates the Planet depth on ICESat-2 (Stumpf / Lyzenga, leave-one-track-out) | QGIS | area |
+| 4 | `lidar_rasters.py` – DTM (TIN of classes 2 + 9, edges ≤ 25 m), ground / water / vegetation heights, LiDAR footprint, sea mask | QGIS (PDAL) | block |
+| 5 | `fetch_pnoa_ortho.py` – 25 cm orthophoto from the IGN WMS | QGIS | block |
+| 6 | `ortho_rocks.py` – rocks, foam and dark objects at the cliff foot | QGIS | block |
+| 7 | `seabed_type.py` – seabed type from the IDEIB habitat map | QGIS | block |
+| 8 | `cliff_analysis.py` – terrain analysis, jump spots, swim routes, safety and difficulty | QGIS | block |
+| 9 | `merge_blocks.py` – joins the blocks of an area (nothing to do for one-block areas) | QGIS | area |
+| 10 | `wave_exposure.py` – wave exposure and monthly calm days per spot | QGIS | area |
+| 11 | `osm_access.py` – access from OpenStreetMap | QGIS | area |
+| 12 | `s2_timeseries.py` – Sentinel-2 monthly statistics | venv | area |
+| 13 | `export_app.py`, `export_tiles.py`, `export_layers.py` – web app data, 3D tiles and map layers | QGIS / venv / QGIS | area |
+| 14 | `load_layers.py` – loads and styles all layers in the QGIS project | QGIS | area |
 
-The digital terrain model (`outputs/lidar/dtm_1m.tif`) is built from LiDAR classes 2 (ground) and 9 (water) with the
-PDAL algorithms in QGIS. Detailed notes on every product and method: [`outputs/README.md`](outputs/README.md) (Romanian).
+`tools/run_area.sh <area> [step ...]` runs these in order (all of them without arguments, except that it stops
+before step 2 when `SLIDERULE_GITHUB_TOKEN` is not set), looping the block steps over the area's blocks.
+
+**Blocks.** Large areas are processed in blocks (`areas.json` -> `lidar_blocks`, groups of LiDAR tiles, at most
+about 2 x 2 km so a block fits in memory) with `block_margin_m` of surrounding LiDAR (a multiple of 10 m), so spots
+near a block edge see their surroundings. Block steps read and write `outputs/areas/<area>/blocks/<n>/`; choose the
+block with `DIVESPOT_BLOCK` (1, 2, ...) in the QGIS console or for `tools/run_qgis_step.sh`. `merge_blocks.py` keeps
+each block's spots inside its own tiles (no duplicates), renumbers them and builds area mosaics (sea mask, DTM,
+orthophoto). A swim route whose exit only counts because it touches the edge of the analysed block, or a spot whose
+sea reaches the block edge without any exit, gets the warning `exit_may_be_farther`. Cells outside the area's LiDAR
+tiles are no-data (footprint), not flat ground. `east_coast` is a single block without margin and keeps `outputs/`.
+
+**LiDAR rasters.** `lidar_rasters = "pdal"` builds them with the QGIS PDAL algorithms; on the test strip this
+reproduces the hand-made release rasters (same 132 spots, one swim distance 1 m different). `"release"` uses the
+rasters from the GitHub Release and only adds the footprint and sea mask.
+
+Detailed notes on every product and method: [`outputs/README.md`](outputs/README.md) (Romanian).
 
 ## Getting the data
 

@@ -7,6 +7,9 @@
       "output_dir": "outputs",
       "bbox_ll": [3.27, 39.48, 3.33, 39.52],
       "lidar_tiles": ["525-4372", "525-4373"],
+      "lidar_rasters": "release",
+      "lidar_blocks": [["525-4372", "525-4373"]],
+      "block_margin_m": 0,
       "planet": {
         "folder": "Mallorca_Coast_psscene_analytic_8b_sr_udm2/PSScene",
         "dates": {
@@ -24,6 +27,7 @@
       "depth": {"dates": "all", "models": "auto", "combine": "min"},
       "edges": {"planet_nodata": "lidar"},
       "_notes": {
+        "lidar": "lidar_rasters: release = the four LiDAR rasters come from the GitHub Release (made by hand with QGIS PDAL), pdal = built by scripts/lidar_rasters.py; lidar_blocks: tiles processed together (one block = today's single run); block_margin_m: extra LiDAR around each block so spots near its edge see their surroundings",
         "planet": "frames per date, in priority order: load_date() mosaics them on the common 3 m grid of all the area's frames, the first frame wins where several are clear; east_coast uses one full-grid frame per date",
         "s2_grid_32631": "Sentinel-2 output grid (10 m, EPSG:32631): the extent of the autumn 2026 Planet scenes, kept so results stay comparable",
         "depth": "Planet dates used for depth, model per date (auto = lowest error in 0-10 m vs ICESat-2, or stumpf / stumpf2 / lyzenga) and how dates are combined (min = shallowest, median); see README -> Areas",

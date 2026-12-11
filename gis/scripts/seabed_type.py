@@ -12,6 +12,7 @@ Coduri (outputs/seabed/seabed_type_1m.tif, grila LiDAR):
   5 stanca cu alge (comunitate fotofila)       6 stanca cu alge + Posidonia    9 altele / necunoscut
 """
 import json
+import os
 
 from osgeo import gdal, ogr, osr
 
@@ -37,7 +38,10 @@ def _load_area():
 
 AREA = _load_area()
 
-SB = AREA.path("seabed")
+AREA.require_block()
+SB = AREA.path("seabed")           # harta IDEIB si poligoanele: la nivel de zona
+SBB = AREA.bpath("seabed")         # rasterul pe grila LiDAR a blocului
+os.makedirs(SBB, exist_ok=True)
 NAMES = {1: "nisip", 2: "nisip + Posidonia", 3: "Posidonia", 4: "Cymodocea pe nisip",
          5: "stanca cu alge", 6: "stanca cu alge + Posidonia", 9: "alt tip"}
 
@@ -96,8 +100,8 @@ out = drv.CopyDataSource(mem, gp)
 out = None
 
 # raster pe grila LiDAR 1 m (poligoanele mici, ex. Posidonia peste nisip, se suprapun: ordinea conteaza)
-dtm = gdal.Open(AREA.path("lidar", "dtm_1m.tif"))
-r = gdal.GetDriverByName("GTiff").Create(f"{SB}/seabed_type_1m.tif", dtm.RasterXSize, dtm.RasterYSize, 1,
+dtm = gdal.Open(AREA.bpath("lidar", "dtm_1m.tif"))
+r = gdal.GetDriverByName("GTiff").Create(f"{SBB}/seabed_type_1m.tif", dtm.RasterXSize, dtm.RasterYSize, 1,
                                          gdal.GDT_Byte, ["COMPRESS=DEFLATE"])
 r.SetGeoTransform(dtm.GetGeoTransform())
 r.SetProjection(dtm.GetProjection())

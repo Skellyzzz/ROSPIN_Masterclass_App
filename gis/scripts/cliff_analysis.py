@@ -48,9 +48,13 @@ def _load_area():
 
 AREA = _load_area()
 
-LID = AREA.path("lidar")
+AREA.require_block()
+import importlib  # noqa: E402
+import lidar_common  # noqa: E402
+importlib.reload(lidar_common)
+LID = AREA.bpath("lidar")          # rasterele LiDAR ale blocului (lidar_rasters.py)
 WAT = AREA.path("water")
-SPOTS = AREA.path("spots")
+SPOTS = AREA.bpath("spots")        # zonele cu mai multe blocuri: merge_blocks.py le uneste in <zona>/spots/
 PS = AREA.planet_dir
 os.makedirs(SPOTS, exist_ok=True)
 NODATA = -9999.0
@@ -65,8 +69,13 @@ WKT = dtm_ds.GetProjection()
 NY, NX = dtm_ds.RasterYSize, dtm_ds.RasterXSize
 BOUNDS = (GT[0], GT[3] + GT[5] * NY, GT[0] + GT[1] * NX, GT[3])
 z = dtm_ds.ReadAsArray().astype("float32")
-z_valid = z > -1000
+# amprenta dalelor LiDAR (lidar_rasters.py): in afara ei nu exista date, nu teren plat
+_fp = f"{LID}/footprint_1m.tif"
+FP = gdal.Open(_fp).ReadAsArray() == 1 if os.path.exists(_fp) else np.ones(z.shape, bool)
+z_valid = (z > -1000) & FP
 z = np.where(z_valid, z, 0.0)  # golurile TIN sunt pe mare (fara puncte) -> ~0 m
+# candidatii stau la >= 3 m de marginea amprentei (acolo cota 0 de alaturi ar parea un perete)
+FP_INNER = ndimage.binary_erosion(FP, iterations=3, border_value=1)
 
 
 def read_bin(name):
@@ -100,19 +109,8 @@ def write(path, arr, dtype=gdal.GDT_Float32, nodata=NODATA):
 
 # ------------------------------------------------------------------ masca marii la 1 m
 planet_water, _ = warp_to_dtm(f"{WAT}/water_mask.tif")
-rock = has_ground & (gz > 0.3)                       # sol LiDAR peste nivelul marii
-# golurile TIN NU sunt automat mare (pot fi sub vegetatie deasa): apa = Planet sau puncte LiDAR clasa 9
-sea = ((planet_water == 1) | has_water) & ~rock & (z < 1.5)
-lab, n = ndimage.label(sea)
-sizes = ndimage.sum(sea, lab, range(1, n + 1))
-sea = lab == (int(np.argmax(sizes)) + 1)
-# umple gauri mici fara puncte de sol (barci, spuma), dar pastreaza stancile emerse
-holes = ndimage.binary_fill_holes(sea) & ~sea
-hl, nh = ndimage.label(holes)
-hs = ndimage.sum(holes, hl, range(1, nh + 1))
-hg = ndimage.sum(has_ground, hl, range(1, nh + 1))
-fill_ids = np.nonzero((hs < 40) & (hg == 0))[0] + 1
-sea |= np.isin(hl, fill_ids)
+# aceeasi regula ca in lidar_rasters.py (lidar_common.build_sea_mask)
+sea = lidar_common.build_sea_mask(z, has_ground, gz, has_water, planet_water)
 land = ~sea
 write(f"{LID}/sea_mask_1m.tif", sea.astype("uint8"), gdal.GDT_Byte, 255)
 
@@ -169,12 +167,12 @@ for date in DATES:
 # fractii pe 1 m din ortofoto 25 cm (ortho_rocks.py); -1 = in afara fasiei de coasta
 ORTHO = {}
 for nm in ("foam", "rock", "darkobj", "bottomvis"):
-    p = AREA.path("ortho", f"ortho_{nm}_frac_1m.tif")
+    p = AREA.bpath("ortho", f"ortho_{nm}_frac_1m.tif")
     if os.path.exists(p):
         ORTHO[nm] = gdal.Open(p).ReadAsArray()
 # tipul fundului din harta bionomica IDEIB (seabed_type.py); 0 = necartografiat
 SEABED = None
-_sb = AREA.path("seabed", "seabed_type_1m.tif")
+_sb = AREA.bpath("seabed", "seabed_type_1m.tif")
 if os.path.exists(_sb):
     SEABED = gdal.Open(_sb).ReadAsArray()
 SEABED_NAMES = {1: "nisip", 2: "nisip + Posidonia", 3: "Posidonia", 4: "Cymodocea pe nisip",
@@ -192,7 +190,7 @@ fa_freq, fa_nd = warp_to_dtm(f"{WAT}/float_algae_freq.tif")
 H_MIN = 3.0       # m deasupra apei
 D_MAX = 6.0       # distanta orizontala maxima pana la apa
 BLOCK = 20        # m, un candidat per bloc
-cand = land & (z >= H_MIN) & (dist_sea <= D_MAX) & z_valid
+cand = land & (z >= H_MIN) & (dist_sea <= D_MAX) & z_valid & FP_INNER
 # scor: preferam buza stancii (aproape de apa) si inaltime
 score = np.where(cand, z - 2.5 * dist_sea, -1e9)
 
@@ -226,6 +224,10 @@ wl_max = ndimage.maximum(np.where(walkable, z, 0), wl_, idx_)
 wl_size = ndimage.sum(walkable, wl_, idx_)
 edge_lbl = np.unique(np.concatenate([wl_[0], wl_[-1], wl_[:, 0], wl_[:, -1]]))
 good_lbl = idx_[(wl_max >= 8) | (wl_size >= 300) | np.isin(idx_, edge_lbl)]
+# blocuri cu margine: un mal acceptat doar pentru ca atinge marginea rasterului poate sa nu duca nicaieri
+# -> traseul catre el primeste avertismentul exit_may_be_farther (vezi mai jos)
+EDGE_ONLY_LBL = set(idx_[np.isin(idx_, edge_lbl) & ~((wl_max >= 8) | (wl_size >= 300))].tolist()) \
+    if AREA.block_margin_m > 0 else set()
 exit_cells = exit_base & np.isin(wl_, good_lbl)
 el_, nel = ndimage.label(exit_cells, structure=np.ones((3, 3)))
 el_size = ndimage.sum(exit_cells, el_, np.arange(1, nel + 1))
@@ -317,7 +319,7 @@ def swim_route(fy, fx):
     er, ec = int(ey_i[lr, lc]), int(ex_i[lr, lc])
     pts.append((er, ec))
     length = sum(math.hypot(a[0] - b[0], a[1] - b[1]) for a, b in zip(pts[:-1], pts[1:]))
-    return pts, length, EXIT_TYPE.get(int(el_[er, ec]), "stanca joasa")
+    return pts, length, EXIT_TYPE.get(int(el_[er, ec]), "stanca joasa"), int(wl_[er, ec]) in EDGE_ONLY_LBL
 
 
 HEIGHT_CLASSES = [(5, 1, "Incepator"), (10, 2, "Intermediar"), (15, 3, "Avansat"),
@@ -512,8 +514,9 @@ for r, c in final:
     face_angle = math.degrees(math.atan2(h, max(d, 0.5)))
     # iesire din apa: traseul de inot (prin apa, ocolind stancile) pana la cel mai apropiat mal bun de urcat
     sw = swim_route(ly, lx)
+    exit_at_edge = False
     if sw:
-        swim_pts, ed, exit_type = sw
+        swim_pts, ed, exit_type, exit_at_edge = sw
     else:
         swim_pts, ed, exit_type = None, None, "nicio iesire gasita in zona LiDAR"
 
@@ -610,8 +613,15 @@ for r, c in final:
         flag(*yel, "turbid_water", f"apa tulbure ({turb:.1f} FNU)", turbidity_fnu=r1(turb))
     if ed is not None and ed > 150:
         flag(*yel, "long_swim_to_exit", f"inot lung pana la iesire (~{ed:.0f} m)", distance_m=r0(ed))
+    elif ed is None and AREA.block_margin_m > 0:
+        # blocuri: marea continua dincolo de marginea blocului, iesirea poate fi acolo
+        flag(*yel, "exit_may_be_farther", "nicio iesire in zona analizata; iesirea poate fi mai departe, dincolo "
+             "de marginea zonei analizate")
     elif ed is None:
         flag(*yel, "no_exit_found", "nicio iesire din apa gasita in zona analizata")
+    if exit_at_edge:
+        flag(*yel, "exit_may_be_farther", "malul de iesire atinge marginea zonei analizate; iesirea reala poate fi "
+             "mai departe decat arata traseul")
     if reasons_red:
         safety, safety_txt = 3, "Nesigur"
     elif reasons_yel:

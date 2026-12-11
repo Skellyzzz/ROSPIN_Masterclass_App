@@ -68,7 +68,7 @@ if os.path.isdir(OUT):
 os.makedirs(OUT)
 
 # ------------------------------------------------------------------ puncte LiDAR curatate
-dtm_ds = rasterio.open(AREA.path("lidar", "dtm_1m.tif"))
+dtm_ds = rasterio.open(AREA.raster("lidar", "dtm_1m.tif"))
 DTM = dtm_ds.read(1)
 xs, ys, zs, cs, cl = [], [], [], [], []
 for f in LAZ:
@@ -154,7 +154,7 @@ dsm = np.full(NY * NX, -np.inf, "float32")
 np.maximum.at(dsm, row * NX + col, Z.astype("float32"))
 dsm = dsm.reshape(NY, NX)
 has = np.isfinite(dsm)
-sea = warp(AREA.path("lidar", "sea_mask_1m.tif"), Resampling.nearest, "uint8", 255) == 1
+sea = warp(AREA.raster("lidar", "sea_mask_1m.tif"), Resampling.nearest, "uint8", 255) == 1
 isl = has & sea                                  # "insule" mici si joase in mare (stropi, barci) -> mare
 lab, nl = ndimage.label(isl, structure=np.ones((3, 3)))
 if nl:
@@ -163,7 +163,7 @@ if nl:
     zmax = ndimage.maximum(np.where(isl, dsm, -1e9), lab, ids)
     has &= ~np.isin(lab, ids[(sz < 4.0) | (zmax < 0.8)])
 land = has | ~sea
-dtm_v = warp(AREA.path("lidar", "dtm_1m.tif"), Resampling.bilinear)
+dtm_v = warp(AREA.raster("lidar", "dtm_1m.tif"), Resampling.bilinear)
 surf = np.where(has, dsm, np.where(np.isfinite(dtm_v) & (dtm_v > -1000), dtm_v, 0.3))
 surf = np.where(has, surf, ndimage.uniform_filter(surf, 3))
 med = ndimage.median_filter(surf, 3)
@@ -178,7 +178,7 @@ ZZ = np.where(land, surf, -d).astype("float32")
 print("cote: gata", flush=True)
 
 # ------------------------------------------------------------------ dalele
-ortho = rasterio.open(AREA.path("ortho", "pnoa_ortho_25cm.tif"))
+ortho = rasterio.open(AREA.raster("ortho", "pnoa_ortho_25cm.tif"))
 
 
 def surfels(P, k=10):
