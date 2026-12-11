@@ -22,7 +22,7 @@
       "wave_point": {"lat": 39.497, "lon": 3.335},
       "layer_clip": {"north": 39.5063},
       "depth": {"dates": "all", "models": "auto", "combine": "min"},
-      "edges": {"planet_nodata": "land"},
+      "edges": {"planet_nodata": "lidar"},
       "_notes": {
         "planet": "frames per date, in priority order: load_date() mosaics them on the common 3 m grid of all the area's frames, the first frame wins where several are clear; east_coast uses one full-grid frame per date",
         "s2_grid_32631": "Sentinel-2 output grid (10 m, EPSG:32631): the extent of the autumn 2026 Planet scenes, kept so results stay comparable",
