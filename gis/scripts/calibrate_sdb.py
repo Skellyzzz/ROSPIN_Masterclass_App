@@ -36,7 +36,7 @@ _ROOT = _project_root()
 W = f"{_ROOT}/outputs/water"
 I2 = f"{_ROOT}/outputs/icesat2"
 NODATA = -9999.0
-DATES = ["20260924", "20261014", "20261022"]
+DATES = ["20240828", "20250831", "20260830"]   # aceleasi date ca in water_products.py
 CONF_MIN = 0.75
 Z_MAX_FIT = 25.0   # peste ~20-25 m fundul nu mai e vizibil -> nu calibram acolo
 

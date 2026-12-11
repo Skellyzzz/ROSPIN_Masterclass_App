@@ -7,7 +7,7 @@ Benzi SuperDove: 1 coastal blue 443, 2 blue 490, 3 green I 531, 4 green 565,
 5 yellow 610, 6 red 665, 7 red edge 705, 8 NIR 865 nm. SR scalat x10000.
 
 Produse (grila Planet 3 m, EPSG:32631), pentru fiecare data si compozit:
-  water_mask      1 = apa (din scena 24 sept, 100% senin), folosita pentru toate datele
+  water_mask      1 = apa (din scena 30 aug 2026, 100% senin), folosita pentru toate datele
   dist_shore_m    distanta de la tarm (m)
   turbidity_FNU   Nechad et al. 2009 / 2010, banda rosie 665 nm, dupa deglint
   chl_mg_m3       OC3 (raport albastru/verde, coeficienti OC3M); valid doar in apa optic adanca
@@ -89,10 +89,11 @@ def distance_to_land(water, gt, wkt):
 
 # ---------------------------------------------------------------- date / scene
 DATES = {
-    # 24 sept: doua scene din aceeasi trecere -> mozaic (prima are prioritate)
-    "20260924": ["20260924_103622_94_2565", "20260924_103620_57_2565"],
-    "20261014": ["20261014_103612_85_2570"],
-    "20261022": ["20261022_104057_02_255b"],
+    # comenzile Planet din aug 2024 / 2025 / 2026: o singura scena pe data, cea care acopera toata
+    # grila comenzii (load_date() cere aceeasi grila pentru toate scenele unei date)
+    "20240828": ["20240828_100039_35_24c8"],
+    "20250831": ["20250831_110155_65_2522"],   # trecerea 2522 (11:01), acopera toata zona
+    "20260830": ["20260830_103523_02_2571"],
 }
 
 
@@ -107,7 +108,7 @@ def load_date(ids):
 
 
 # ---------------------------------------------------------------- water mask
-ref, ref_clear, GT, WKT = load_date(DATES["20260924"])
+ref, ref_clear, GT, WKT = load_date(DATES["20260830"])   # data de referinta: cea mai senina, fara sclipire
 # In apa adanca SR are NIR ~0.012 > verde ~0.011, deci NDWI nu e fiabil aici.
 # Apa = NIR mic si albastru-coastal peste NIR; apoi pastram doar componenta conexa a marii
 # (elimina umbrele de faleza de pe uscat) si umplem gaurile mici (barci, spuma).

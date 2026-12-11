@@ -1,16 +1,16 @@
 {
-  "rejected_not_cliff": 5,
-  "spots": 133,
+  "rejected_not_cliff": 6,
+  "spots": 132,
   "by_safety": {
-    "Promitator": 8,
-    "Atentie - verifica": 48,
-    "Nesigur": 77
+    "Promitator": 6,
+    "Atentie - verifica": 51,
+    "Nesigur": 75
   },
   "by_difficulty": {
     "Incepator": 25,
-    "Intermediar": 54,
+    "Intermediar": 52,
     "Avansat": 27,
-    "Expert": 8,
+    "Expert": 9,
     "Extrem": 19
   },
   "height_range": [
