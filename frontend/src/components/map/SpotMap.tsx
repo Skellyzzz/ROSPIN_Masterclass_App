@@ -7,7 +7,7 @@ import 'leaflet/dist/leaflet.css'
 
 import type { SpotFeature } from '@/api/types'
 import { loadMapLayers, OVERLAY_OPACITY, safetyColors, SEABED_CODE_KEYS, type MapLayer } from '@/components/map/mapLayers'
-import { knownSpots, type KnownSpot, type KnownSpotCategory } from '@/data/knownSpots'
+import { knownSpotKey, knownSpots, pipelineKey, type KnownSpot, type KnownSpotCategory } from '@/data/knownSpots'
 import { PAGES } from '@/pages'
 
 const knownCategoryColors: Record<KnownSpotCategory, string> = {
@@ -165,6 +165,11 @@ function KnownSpotDetails({ spot, pipelineSpot }: { spot: KnownSpot; pipelineSpo
     )
 }
 
+function spotKey(spot: SpotFeature): string | null {
+    const { area, source_id } = spot.properties
+    return area && source_id != null ? pipelineKey(area, source_id) : null
+}
+
 export default function SpotMap({ spots, allSpots }: { spots: SpotFeature[]; allSpots: SpotFeature[] }) {
     const { t } = useTranslation()
     const [basemap, setBasemap] = useState<'satellite' | 'osm'>('satellite')
@@ -180,12 +185,12 @@ export default function SpotMap({ spots, allSpots }: { spots: SpotFeature[]; all
         return () => controller.abort()
     }, [])
 
-    const matchedByPipelineId = useMemo(() => {
-        const map = new Map<number, KnownSpot>()
+    // area + source_id -> known spot (source_id repeats across areas; the database id differs per database)
+    const matchedByPipelineKey = useMemo(() => {
+        const map = new Map<string, KnownSpot>()
         for (const ks of knownSpots) {
-            if (ks.matched_pipeline_spot) {
-                map.set(ks.matched_pipeline_spot.spot_id, ks)
-            }
+            const key = knownSpotKey(ks)
+            if (key) map.set(key, ks)
         }
         return map
     }, [])
@@ -193,10 +198,11 @@ export default function SpotMap({ spots, allSpots }: { spots: SpotFeature[]; all
     // Spot-urile reale care coincid cu un spot din pipeline sunt contopite în markerul acestuia;
     // păstrăm markere separate doar pentru cele din afara zonei procesate.
     const standaloneKnownSpots = useMemo(() => {
-        const allSpotIds = new Set(allSpots.map((s) => s.id))
-        return knownSpots.filter(
-            (ks) => !ks.matched_pipeline_spot || !allSpotIds.has(ks.matched_pipeline_spot.spot_id)
-        )
+        const allSpotKeys = new Set(allSpots.map((s) => spotKey(s)))
+        return knownSpots.filter((ks) => {
+            const key = knownSpotKey(ks)
+            return !key || !allSpotKeys.has(key)
+        })
     }, [allSpots])
 
     const activeLayer = layers.find((layer) => layer.id === activeLayerId) ?? null
@@ -270,7 +276,7 @@ export default function SpotMap({ spots, allSpots }: { spots: SpotFeature[]; all
             }).map((spot) => {
                 const [lon, lat] = spot.geometry.coordinates
                 const { safety, difficulty, height_m } = spot.properties
-                const matchedKnown = showKnownSpots ? matchedByPipelineId.get(spot.id) : undefined
+                const matchedKnown = showKnownSpots ? matchedByPipelineKey.get(spotKey(spot) ?? '') : undefined
 
                 return (
                     <span key={spot.id}>

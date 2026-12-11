@@ -6,6 +6,7 @@ export function getSpots(filters: SpotFilters = {}, signal?: AbortSignal): Promi
     return apiGet<SpotCollection>(
         '/api/spots',
         {
+            area: filters.area,
             bbox: filters.bbox?.join(','),
             safety: filters.safety?.length ? filters.safety.join(',') : undefined,
             difficulty_max: filters.difficultyMax,

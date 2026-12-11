@@ -8,7 +8,7 @@ import { PAGES } from '@/pages'
 import SpotWaveForecast from '@/components/pages/SpotWaveForecast'
 import FavoriteButton from '@/components/spots/FavoriteButton'
 import { calibrationSummary } from '@/data/calibration'
-import { knownSpots } from '@/data/knownSpots'
+import { findKnownSpot } from '@/data/knownSpots'
 
 const PROTOTYPE_BASE_PATH = '/gis-prototype'
 const DEFAULT_DEPTH_UNCERTAINTY_M = calibrationSummary.depthUncertaintyM
@@ -79,7 +79,7 @@ export default function SpotDetailPage() {
     const current = result?.key === key ? result : null
     const spot = current?.spot
     const depthUncertaintyM = spot?.water.depth_uncertainty_m ?? DEFAULT_DEPTH_UNCERTAINTY_M
-    const matchedKnownSpot = spot ? knownSpots.find((k) => k.matched_pipeline_spot?.spot_id === spot.source_id) : undefined
+    const matchedKnownSpot = spot ? findKnownSpot(spot.area, spot.source_id) : undefined
 
     return <div className="mx-auto max-w-6xl space-y-5">
         <Link className="inline-flex min-h-11 items-center text-aqua underline" to={PAGES.map}>{t('spotDetail.back')}</Link>

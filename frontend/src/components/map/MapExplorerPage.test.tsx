@@ -14,8 +14,8 @@ afterEach(() => { cleanup(); vi.resetAllMocks() })
 describe('MapExplorerPage', () => {
     it('filters spots together and resets filters', async () => {
         vi.mocked(getSpots).mockResolvedValue({ type: 'FeatureCollection', features: [
-            { type: 'Feature', id: 1, geometry: { type: 'Point', coordinates: [2, 39] }, properties: { id: 1, safety: 'promising', difficulty: 1, height_m: 5 } },
-            { type: 'Feature', id: 2, geometry: { type: 'Point', coordinates: [3, 39] }, properties: { id: 2, safety: 'unsafe', difficulty: 4, height_m: 10 } },
+            { type: 'Feature', id: 1, geometry: { type: 'Point', coordinates: [2, 39] }, properties: { id: 1, area: 'east_coast', source_id: 1, safety: 'promising', difficulty: 1, height_m: 5 } },
+            { type: 'Feature', id: 2, geometry: { type: 'Point', coordinates: [3, 39] }, properties: { id: 2, area: 'east_coast', source_id: 2, safety: 'unsafe', difficulty: 4, height_m: 10 } },
         ] })
         render(<MapExplorerPage />)
         await waitFor(() => expect(screen.getByTestId('markers').textContent).toBe('2'))

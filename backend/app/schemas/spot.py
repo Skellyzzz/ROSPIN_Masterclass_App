@@ -19,6 +19,7 @@ class PointGeometry(BaseModel):
 class SpotMapProperties(BaseModel):
     id: int
     area: str  # e.g. "east_coast", "palma"
+    source_id: int | None  # the pipeline's number, unique within an area; known spots link to it
     safety: Safety
     difficulty: int  # 1 beginner .. 5 extreme
     height_m: float

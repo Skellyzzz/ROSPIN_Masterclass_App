@@ -14,6 +14,7 @@ vi.mock('../src/api/spots', () => api)
 
 const spot: SpotDetail = {
   id: 42,
+  area: 'east_coast',
   source_id: 7,
   safety: 'promising',
   difficulty: 2,
@@ -43,6 +44,20 @@ beforeEach(async () => {
 afterEach(cleanup)
 
 describe('spot detail', () => {
+  // Cala Varques' main ledge is matched to east_coast pipeline spot 13; database ids differ per database
+  it.each([
+    ['east_coast spot 13 under any database id', { id: 977, area: 'east_coast', source_id: 13 }, true],
+    ['porto_cristo spot with the same source_id', { id: 13, area: 'porto_cristo', source_id: 13 }, false],
+    ['east_coast spot whose database id is 13', { id: 13, area: 'east_coast', source_id: 7 }, false],
+  ])('known-spot card: %s', async (_name, ids, shown) => {
+    api.getSpot.mockResolvedValue({ ...spot, ...ids })
+    renderSpot(`/spot?id=${ids.id}`)
+    expect(await screen.findByRole('tab', { name: 'Jump' })).toBeVisible()
+    const card = screen.queryByText('Cala Varques - Main Jump Ledge (North Wall)')
+    if (shown) expect(card).toBeInTheDocument()
+    else expect(card).not.toBeInTheDocument()
+  })
+
   it.each(['/spot', '/spot?id=', '/spot?id=abc', '/spot?id=-1', '/spot?id=1.5'])
     ('rejects a missing or invalid ID at %s without requesting a spot', (path) => {
       renderSpot(path)

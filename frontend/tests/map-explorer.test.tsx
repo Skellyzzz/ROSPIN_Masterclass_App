@@ -11,6 +11,11 @@ import i18n from '../src/i18n'
 
 const api = vi.hoisted(() => ({ getSpots: vi.fn() }))
 vi.mock('../src/api/spots', () => api)
+// real-spot markers are covered in known-spots-map.test.tsx; here only the pipeline spots are counted
+vi.mock('../src/data/knownSpots', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/data/knownSpots')>()),
+  knownSpots: [],
+}))
 vi.mock('react-leaflet', () => {
   const map = { fitBounds: vi.fn(), invalidateSize: vi.fn(), getContainer: () => document.body }
   const MapContainer = ({ children }: { children: ReactNode }) => <div data-testid="map">{children}</div>
@@ -64,9 +69,9 @@ const manifest = {
 const spots: SpotCollection = {
   type: 'FeatureCollection',
   features: [
-    { type: 'Feature', id: 1, geometry: { type: 'Point', coordinates: [3.1, 39.1] }, properties: { id: 1, safety: 'promising', difficulty: 1, height_m: 3 } },
-    { type: 'Feature', id: 2, geometry: { type: 'Point', coordinates: [3.2, 39.2] }, properties: { id: 2, safety: 'caution', difficulty: 3, height_m: 7 } },
-    { type: 'Feature', id: 3, geometry: { type: 'Point', coordinates: [3.3, 39.3] }, properties: { id: 3, safety: 'unsafe', difficulty: 5, height_m: 12 } },
+    { type: 'Feature', id: 1, geometry: { type: 'Point', coordinates: [3.1, 39.1] }, properties: { id: 1, area: 'east_coast', source_id: 1, safety: 'promising', difficulty: 1, height_m: 3 } },
+    { type: 'Feature', id: 2, geometry: { type: 'Point', coordinates: [3.2, 39.2] }, properties: { id: 2, area: 'east_coast', source_id: 2, safety: 'caution', difficulty: 3, height_m: 7 } },
+    { type: 'Feature', id: 3, geometry: { type: 'Point', coordinates: [3.3, 39.3] }, properties: { id: 3, area: 'east_coast', source_id: 3, safety: 'unsafe', difficulty: 5, height_m: 12 } },
   ],
 }
 
@@ -103,7 +108,9 @@ describe('map explorer', () => {
     await user.click(screen.getByRole('button', { name: 'Filters' }))
     expect(screen.getByLabelText('Minimum height (m)')).toHaveValue(0)
     expect(screen.getByLabelText('Maximum difficulty')).toHaveValue('')
-    expect(screen.getAllByRole('checkbox').every((checkbox) => !(checkbox as HTMLInputElement).checked)).toBe(true)
+    // the safety filters reset to unchecked; the "Known real spots" toggle is a display option and stays on
+    const filters = screen.getAllByRole('checkbox').filter((checkbox) => checkbox !== screen.getByRole('checkbox', { name: 'Known real spots' }))
+    expect(filters.every((checkbox) => !(checkbox as HTMLInputElement).checked)).toBe(true)
     await user.click(screen.getByRole('checkbox', { name: /caution/i }))
     expect(screen.getAllByTestId('marker')).toHaveLength(1)
     await user.click(screen.getByRole('checkbox', { name: /caution/i }))

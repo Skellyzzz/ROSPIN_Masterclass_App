@@ -53,6 +53,7 @@ def map_query() -> Select:
     return select(
         Spot.id,
         Spot.area,
+        Spot.source_id,
         Spot.safety,
         Spot.difficulty,
         Spot.height_m,
@@ -67,7 +68,7 @@ def to_collection(db: Session, query: Select) -> SpotCollection:
             id=row.id,
             geometry={"coordinates": (row.lon, row.lat)},
             properties=SpotMapProperties(
-                id=row.id, area=row.area, safety=SAFETY_BY_LEVEL[row.safety], difficulty=row.difficulty,
+                id=row.id, area=row.area, source_id=row.source_id, safety=SAFETY_BY_LEVEL[row.safety], difficulty=row.difficulty,
                 height_m=row.height_m,
             ),
         )

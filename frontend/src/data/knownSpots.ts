@@ -4,7 +4,8 @@ import type { Issue, Safety } from '@/api/types'
 export type KnownSpotCategory = 'jump' | 'dws' | 'unverified'
 
 export interface MatchedPipelineSpot {
-    spot_id: number
+    spot_id: number // the pipeline's number (a spot's source_id), not the database id
+    area?: string // the area spot_id belongs to; KNOWN_SPOTS_DEFAULT_AREA when missing
     distance_m: number
     within_30_50m: boolean
     safety: Safety
@@ -41,4 +42,25 @@ export interface KnownSpot {
     direct_photo_url?: string | null
 }
 
-export const knownSpots = rawKnownSpots as KnownSpot[]
+// JSON imports type issue values as optional keys, which TypeScript won't compare to Record<string, number>
+export const knownSpots = rawKnownSpots as unknown as KnownSpot[]
+
+// The known spots were matched against the east_coast pipeline, so spot_id is an east_coast source_id.
+// source_id is only unique within an area: always match on area + source_id, never on the database id.
+export const KNOWN_SPOTS_DEFAULT_AREA = 'east_coast'
+
+export function pipelineKey(area: string, sourceId: number): string {
+    return `${area}:${sourceId}`
+}
+
+export function knownSpotKey(spot: KnownSpot): string | null {
+    const match = spot.matched_pipeline_spot
+    return match ? pipelineKey(match.area ?? KNOWN_SPOTS_DEFAULT_AREA, match.spot_id) : null
+}
+
+// The known spot matched to an app spot, if any.
+export function findKnownSpot(area: string | undefined, sourceId: number | null | undefined): KnownSpot | undefined {
+    if (!area || sourceId == null) return undefined
+    const key = pipelineKey(area, sourceId)
+    return knownSpots.find((spot) => knownSpotKey(spot) === key)
+}

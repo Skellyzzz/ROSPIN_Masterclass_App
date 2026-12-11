@@ -10,9 +10,9 @@ afterEach(() => vi.resetAllMocks())
 const collection: SpotCollection = {
     type: 'FeatureCollection',
     features: [
-        { type: 'Feature', id: 7, geometry: { type: 'Point', coordinates: [3, 39] }, properties: { id: 7, safety: 'caution', difficulty: 3, height_m: 8 } },
-        { type: 'Feature', id: 8, geometry: { type: 'Point', coordinates: [4, 40] }, properties: { id: 8, safety: 'promising', difficulty: 2, height_m: 5 } },
-        { type: 'Feature', id: 9, geometry: { type: 'Point', coordinates: [5, 41] }, properties: { id: 9, safety: 'caution', difficulty: 4, height_m: 10 } },
+        { type: 'Feature', id: 7, geometry: { type: 'Point', coordinates: [3, 39] }, properties: { id: 7, area: 'east_coast', source_id: 7, safety: 'caution', difficulty: 3, height_m: 8 } },
+        { type: 'Feature', id: 8, geometry: { type: 'Point', coordinates: [4, 40] }, properties: { id: 8, area: 'east_coast', source_id: 8, safety: 'promising', difficulty: 2, height_m: 5 } },
+        { type: 'Feature', id: 9, geometry: { type: 'Point', coordinates: [5, 41] }, properties: { id: 9, area: 'east_coast', source_id: 9, safety: 'caution', difficulty: 4, height_m: 10 } },
     ],
 }
 

@@ -12,6 +12,8 @@ export interface SpotFeature {
     geometry: { type: 'Point'; coordinates: LonLat }
     properties: {
         id: number
+        area: string // e.g. "east_coast"
+        source_id: number | null // the pipeline's number, unique within an area
         safety: Safety
         difficulty: number // 1 beginner .. 5 extreme
         height_m: number
@@ -24,6 +26,7 @@ export interface SpotCollection {
 }
 
 export interface SpotFilters {
+    area?: string // only spots of this area, e.g. "east_coast"
     bbox?: [minLon: number, minLat: number, maxLon: number, maxLat: number]
     safety?: Safety[]
     difficultyMax?: number
@@ -48,6 +51,7 @@ export interface MonthConditions {
 
 export interface SpotDetail {
     id: number
+    area: string // e.g. "east_coast"
     source_id: number | null // the pipeline's number; the 3D prototype links to a spot by it
     safety: Safety
     difficulty: number

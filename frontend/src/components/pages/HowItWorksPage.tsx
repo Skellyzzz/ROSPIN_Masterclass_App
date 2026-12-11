@@ -1,7 +1,9 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { getSpots } from '@/api/spots'
 import { calibrationSummary } from '@/data/calibration'
-import { knownSpots } from '@/data/knownSpots'
+import { KNOWN_SPOTS_DEFAULT_AREA, knownSpotKey, knownSpots, pipelineKey } from '@/data/knownSpots'
 import { PAGES } from '@/pages'
 
 const safetyBadgeStyles: Record<string, string> = {
@@ -12,6 +14,26 @@ const safetyBadgeStyles: Record<string, string> = {
 
 export default function HowItWorksPage() {
     const { t } = useTranslation()
+
+    // Known spots name a pipeline number (area + source_id); the spot page wants the database id.
+    const [spotIdByKey, setSpotIdByKey] = useState<Map<string, number>>(new Map())
+    useEffect(() => {
+        const controller = new AbortController()
+        const areas = [...new Set(knownSpots.flatMap((s) => s.matched_pipeline_spot
+            ? [s.matched_pipeline_spot.area ?? KNOWN_SPOTS_DEFAULT_AREA] : []))]
+        Promise.all(areas.map((area) => getSpots({ area }, controller.signal)))
+            .then((collections) => {
+                const ids = new Map<string, number>()
+                for (const { features } of collections) {
+                    for (const { id, properties: { area, source_id } } of features) {
+                        if (source_id != null) ids.set(pipelineKey(area, source_id), id)
+                    }
+                }
+                setSpotIdByKey(ids)
+            })
+            .catch(() => { /* aborted or offline: the table shows the matches without links */ })
+        return () => controller.abort()
+    }, [])
 
     const testStripSpots = knownSpots.filter((spot) => spot.in_test_area_lidar)
     const matchedTestSpots = testStripSpots.filter((spot) => spot.matched_pipeline_spot?.within_30_50m)
@@ -198,6 +220,8 @@ export default function HowItWorksPage() {
                         <tbody className="divide-y divide-white/10">
                             {testStripSpots.map((spot) => {
                                 const match = spot.matched_pipeline_spot
+                                const key = knownSpotKey(spot)
+                                const appSpotId = key ? spotIdByKey.get(key) : undefined
                                 return (
                                     <tr key={spot.id} className="align-top hover:bg-white/[0.03]">
                                         <td className="p-3">
@@ -225,14 +249,16 @@ export default function HowItWorksPage() {
                                                     <span className="inline-block rounded bg-emerald-500/20 px-2 py-0.5 text-xs font-semibold text-emerald-300">
                                                         {t('howItWorks.foundWithin', { distance: match.distance_m })}
                                                     </span>
-                                                    <div className="mt-1">
-                                                        <Link
-                                                            to={`${PAGES.spot}?id=${encodeURIComponent(match.spot_id)}`}
-                                                            className="text-xs text-aqua underline"
-                                                        >
-                                                            {t('map.spot', { id: match.spot_id })}
-                                                        </Link>
-                                                    </div>
+                                                    {appSpotId != null && (
+                                                        <div className="mt-1">
+                                                            <Link
+                                                                to={`${PAGES.spot}?id=${encodeURIComponent(appSpotId)}`}
+                                                                className="text-xs text-aqua underline"
+                                                            >
+                                                                {t('map.spot', { id: appSpotId })}
+                                                            </Link>
+                                                        </div>
+                                                    )}
                                                 </div>
                                             ) : (
                                                 <span className="text-xs text-white/60">

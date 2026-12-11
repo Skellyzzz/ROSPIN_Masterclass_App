@@ -149,3 +149,16 @@ def test_spot_sheet_gives_the_pipeline_number(db):
     run("east_coast", [feature(1, shifted(300)), feature(2, shifted(2))])  # numbers shift; ids stay
     for source_id, spot_id in ids_by_source(session, "east_coast").items():
         assert get_spot(session, spot_id).source_id == source_id
+
+
+@needs_postgis
+def test_map_list_gives_area_and_pipeline_number(db):
+    # Known spots link to an app spot by area + source_id: the same source_id can exist in two areas.
+    from app.services.spots import list_spots
+    session, run = db
+    run("east_coast", [feature(13, shifted(0)), feature(14, shifted(100))])
+    run("porto_cristo", [feature(13, shifted(5000))])
+    by_key = {(f.properties.area, f.properties.source_id): f.id for f in list_spots(session).features}
+    assert by_key == {("east_coast", 13): ids_by_source(session, "east_coast")[13],
+                      ("east_coast", 14): ids_by_source(session, "east_coast")[14],
+                      ("porto_cristo", 13): ids_by_source(session, "porto_cristo")[13]}
