@@ -9,6 +9,7 @@ export const PAGES = {
     dashboard: '/dashboard',
     map: '/map',
     spot: '/spot',
+    howItWorks: '/how-it-works',
     profile: '/profile',
     favourites: '/favourites',
     preferences: '/preferences',
