@@ -165,6 +165,7 @@ def _build_wave_exposure_mem():
     wkt = wm_ds.GetProjection()
     wm = wm_ds.GetRasterBand(1).ReadAsArray() == 1
     wm_ds = None
+    blocked = AREA.ray_blockers(wm, wgt, wkt)   # areas.json -> edges.planet_nodata
     dist_ds = gdal.Open(dist_path)
     dist = dist_ds.GetRasterBand(1).ReadAsArray()
     dist_ds = None
@@ -190,7 +191,7 @@ def _build_wave_exposure_mem():
         c_ray = np.rint(px_m[:, None] + dx * s_steps[None, :]).astype(np.int32)
         r_ray = np.rint(py_m[:, None] + dy * s_steps[None, :]).astype(np.int32)
         inb = (r_ray >= 0) & (r_ray < h_wm) & (c_ray >= 0) & (c_ray < w_wm)
-        hit_land = inb & (~wm[np.clip(r_ray, 0, h_wm - 1), np.clip(c_ray, 0, w_wm - 1)])
+        hit_land = inb & blocked[np.clip(r_ray, 0, h_wm - 1), np.clip(c_ray, 0, w_wm - 1)]
         opened = ~hit_land.any(axis=1)
         exp_pct += opened * bin_gt05[b]
 

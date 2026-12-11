@@ -158,7 +158,7 @@ bottom = {}
 sdb = {}
 # adancimea calibrata cu ICESat-2 (calibrate_sdb.py) + eroarea tipica in apa < 10 m
 CAL = json.load(open(AREA.path("icesat2", "calibration_report.json")))
-U = {d: CAL[d]["u_shallow_m"] for d in DATES if d in CAL}
+U = {d: CAL[d]["u_shallow_m"] for d in DATES if d in CAL and d in AREA.depth_dates}   # areas.json -> depth.dates
 DEEP_MIN = CAL.get("optically_deep_icesat2_depth_p5_p50", [17.0])[0]
 for date in DATES:
     b, _ = warp_to_dtm(f"{WAT}/bottom_class_{date}.tif")
@@ -491,8 +491,9 @@ for r, c in final:
                     # p10 din pixeli, minus eroarea tipica a modelului in apa < 10 m
                     depth_obs.append((float(np.percentile(sz, 10)) - U[date], float(np.median(sz))))
     bottom_cls = UNRANK[min(obs)] if obs else 0
-    depth_est = round(max(min(o[0] for o in depth_obs), 0), 1) if depth_obs else None
-    depth_cal = round(min(o[1] for o in depth_obs), 1) if depth_obs else None
+    # combinarea datelor: areas.json -> depth.combine (min = cea mai mica adancime, median)
+    depth_est = round(max(AREA.combine_depths([o[0] for o in depth_obs]), 0), 1) if depth_obs else None
+    depth_cal = round(AREA.combine_depths([o[1] for o in depth_obs]), 1) if depth_obs else None
     if bottom_cls == 3 and depth_est is None:
         depth_est = DEEP_MIN  # apa optic adanca: ICESat-2 arata > ~17 m
 

@@ -94,19 +94,59 @@ def distance_to_land(water, gt, wkt):
 
 
 # ---------------------------------------------------------------- date / scene
-# scenele pe date din areas.json -> planet.dates (east_coast: o singura scena pe data, cea care acopera
-# toata grila comenzii; load_date() cere inca aceeasi grila pentru toate scenele unei date)
+# scenele pe date din areas.json -> planet.dates, in ordinea prioritatii (east_coast: o singura scena pe data,
+# cea care acopera toata grila comenzii)
 DATES = AREA.dates
 
 
+def area_grid():
+    """Grila comuna a zonei: reuniunea extinderilor tuturor cadrelor (toate datele), pe reteaua lor de 3 m.
+    Cadrele PSScene ale unei comenzi au aceeasi retea (origini multiplu de 3 m); altfel ne oprim, fara reesantionare."""
+    infos = {}
+    for ids in DATES.values():
+        for sid in ids:
+            ds = gdal.Open(f"{PS}/{sid}_3B_AnalyticMS_SR_8b_clip.tif")
+            infos[sid] = (ds.GetGeoTransform(), ds.RasterXSize, ds.RasterYSize, ds.GetProjection())
+    gt0, _, _, wkt0 = next(iter(infos.values()))
+    srs0 = osr.SpatialReference(wkt=wkt0)
+    for sid, (gt, w, h, wkt) in infos.items():
+        if gt[2] or gt[4] or gt[1] != gt0[1] or gt[5] != gt0[5] or not srs0.IsSame(osr.SpatialReference(wkt=wkt)):
+            raise RuntimeError(f"scena {sid}: alta rezolutie / proiectie / rotatie decat celelalte cadre ale zonei")
+        for off in ((gt[0] - gt0[0]) / gt0[1], (gt[3] - gt0[3]) / gt0[5]):
+            if abs(off - round(off)) > 1e-6:
+                raise RuntimeError(f"scena {sid} nu e pe aceeasi retea de pixeli ca celelalte cadre ale zonei")
+    x0 = min(v[0][0] for v in infos.values())
+    y0 = max(v[0][3] for v in infos.values())
+    x1 = max(v[0][0] + v[1] * v[0][1] for v in infos.values())
+    y1 = min(v[0][3] + v[2] * v[0][5] for v in infos.values())
+    gt = (x0, gt0[1], 0.0, y0, 0.0, gt0[5])
+    return gt, int(round((x1 - x0) / gt0[1])), int(round((y1 - y0) / gt0[5])), wkt0
+
+
+GRID_GT, GRID_W, GRID_H, GRID_WKT = area_grid()
+print(f"grila zonei: {GRID_W} x {GRID_H} pixeli de {GRID_GT[1]:g} m, origine {GRID_GT[0]:.0f}, {GRID_GT[3]:.0f}")
+
+
 def load_date(ids):
-    a, clear, gt, wkt = read_scene(ids[0])
-    for sid in ids[1:]:
-        b, c2, _, _ = read_scene(sid)
-        fill = ~clear & c2
-        a[:, fill] = b[:, fill]
-        clear |= c2
-    return a, clear, gt, wkt
+    """Mozaicul cadrelor unei date pe grila zonei: primul cadru intra intreg, urmatoarele umplu doar pixelii
+    care nu sunt inca senini (primul cadru are prioritate)."""
+    a = np.zeros((8, GRID_H, GRID_W), "float32")
+    clear = np.zeros((GRID_H, GRID_W), bool)
+    for i, sid in enumerate(ids):
+        b, c2, gt, _ = read_scene(sid)
+        r0 = int(round((gt[3] - GRID_GT[3]) / GRID_GT[5]))
+        c0 = int(round((gt[0] - GRID_GT[0]) / GRID_GT[1]))
+        aw = a[:, r0:r0 + b.shape[1], c0:c0 + b.shape[2]]
+        cw = clear[r0:r0 + b.shape[1], c0:c0 + b.shape[2]]
+        if i == 0:
+            aw[...] = b
+            cw[...] = c2
+        else:
+            fill = ~cw & c2
+            aw[:, fill] = b[:, fill]
+            cw |= c2
+        del b, c2
+    return a, clear, GRID_GT, GRID_WKT
 
 
 # ---------------------------------------------------------------- water mask
@@ -132,6 +172,9 @@ dist = distance_to_land(water, GT, WKT)
 dist[~water] = 0
 write("water_mask", water.astype("uint8"), GT, WKT, gdal.GDT_Byte, 255)
 write("dist_shore_m", np.where(water, dist, NODATA).astype("float32"), GT, WKT)
+# unde data de referinta are pixeli senini; in rest masca de apa nu stie (nu e neaparat uscat), vezi
+# areas.json -> edges.planet_nodata
+write("planet_valid", ref_clear.astype("uint8"), GT, WKT, gdal.GDT_Byte, 255)
 
 # OC3M (NASA) coeficienti
 OC3 = [0.2424, -2.7423, 1.8017, 0.0015, -1.2280]

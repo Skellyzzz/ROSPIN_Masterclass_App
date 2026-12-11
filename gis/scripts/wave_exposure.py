@@ -111,6 +111,9 @@ json.dump(rose, open(f"{OUTW}/wave_rose.json", "w"), indent=1)
 wm_ds = gdal.Open(AREA.path("water", "water_mask.tif"))
 WGT = wm_ds.GetGeoTransform()
 WM = wm_ds.ReadAsArray() == 1
+# ce opreste o raza: uscatul; lipsa datelor Planet dupa areas.json -> edges.planet_nodata (land / lidar)
+BLOCK = AREA.ray_blockers(WM, WGT, wm_ds.GetProjection())
+print(f"margini Planet: {AREA.planet_nodata}; celule care opresc razele {BLOCK.sum():,} (non-apa {(~WM).sum():,})")
 src = osr.SpatialReference(); src.ImportFromEPSG(25831)
 dst = osr.SpatialReference(); dst.ImportFromEPSG(32631)
 for s_ in (src, dst):
@@ -130,7 +133,7 @@ def open_dirs(x, y, length=1500, step=6):
             r = int((WGT[3] - (Y + dy * s)) / -WGT[5])
             if not (0 <= r < WM.shape[0] and 0 <= c < WM.shape[1]):
                 break                      # iese din imagine pe apa -> deschis
-            if not WM[r, c]:
+            if BLOCK[r, c]:
                 opened = False
                 break
         res.append(opened)

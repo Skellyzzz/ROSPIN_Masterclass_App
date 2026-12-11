@@ -119,6 +119,21 @@ message if something is missing or wrong. The area is chosen with the environmen
 
 Each script prints the area it uses (`[area] east_coast (...) -> .../outputs`) as its first line.
 
+Options per area in `areas.json`:
+
+- `planet.dates`: scene ids per date, in priority order. `water_products.py` mosaics the frames of a date on the
+  common 3 m grid of all the area's frames (they share one pixel lattice); the first frame wins where several are
+  clear. `planet.reference_date` gives the water mask.
+- `depth`: which dates feed the depth (`"dates": "all"` or a list), the model per date (`"models": "auto"` picks
+  the lowest error in 0–10 m against ICESat-2, or `{"20240828": "stumpf"}`), and how dates are combined
+  (`"combine": "min"`, the shallowest, or `"median"`). `east_coast` uses all dates, auto, min (the Task A result).
+  The choice is written to `outputs/icesat2/calibration_report.json` (`depth_rule`).
+- `edges.planet_nodata`: what counts where the reference date has no clear Planet pixels
+  (`water/planet_valid.tif` = 0). `"land"` treats it as land (wave rays stop there); `"lidar"` lets the LiDAR sea
+  mask decide, and where there is no LiDAR either, the nearest clear Planet pixel (so no-data beyond the order's
+  coastal strip counts as sea offshore and as land inland). The cliff sea mask already falls back to LiDAR
+  water points (class 9) where Planet has no data.
+
 ### Running steps headless (Flatpak QGIS on Linux)
 
 `tools/run_qgis_step.sh <step>` runs one script in the Flatpak QGIS 4.4 (`org.qgis.qgis`, with PDAL) without the

@@ -159,13 +159,17 @@ for date in DATES:
         if not bs:
             return rr["rmse_cv"]
         return np.mean([b["rmse"] + max(b["bias"], 0) for b in bs]) + 0.5 * rr["rmse_cv"]
-    best = min(res, key=lambda k: shallow_score(res[k]))
+    auto = min(res, key=lambda k: shallow_score(res[k]))
+    forced = AREA.depth_models.get(date, "auto")    # areas.json -> depth.models
+    best = auto if forced == "auto" else forced
     # incertitudinea in apa < 10 m (RMSE comasat), folosita pentru adancimea conservatoare
     bs = [res[best]["by_depth"][k] for k in ("0-5", "5-10") if k in res[best]["by_depth"]]
     u_shallow = float(np.sqrt(sum(b["n"] * b["rmse"] ** 2 for b in bs) / sum(b["n"] for b in bs))) if bs \
         else res[best]["rmse_cv"]
-    report[date] = {"best": best, "u_shallow_m": round(u_shallow, 2), **res}
-    models[date] = (best, np.array(res[best]["coef"]), rinf, u_shallow)
+    report[date] = {"best": best, "selection": "auto" if forced == "auto" else "forced", "auto_best": auto,
+                    "used_for_depth": date in AREA.depth_dates, "u_shallow_m": round(u_shallow, 2), **res}
+    if date in AREA.depth_dates:                   # areas.json -> depth.dates
+        models[date] = (best, np.array(res[best]["coef"]), rinf, u_shallow)
     print(date, "->", best, {k: (v["rmse_cv"], v["r2_cv"], v["n"]) for k, v in res.items()})
 
 
@@ -198,11 +202,15 @@ for date, (kind, coef, rinf, u) in models.items():
     stack.append(np.where(usable, z, np.nan))
     stack_safe.append(np.where(usable, np.clip(z - u, 0, None), np.nan))
 
+# combinarea datelor: areas.json -> depth.combine (min = cea mai mica adancime, median); numele fisierelor raman
+COMBINE = np.nanmin if AREA.depth_combine == "min" else np.nanmedian
 with np.errstate(all="ignore"):
-    zmin = np.nanmin(np.stack(stack), 0)
-    zsafe = np.nanmin(np.stack(stack_safe), 0)
+    zmin = COMBINE(np.stack(stack), 0)
+    zsafe = COMBINE(np.stack(stack_safe), 0)
+report["depth_rule"] = {"dates": AREA.depth_dates, "models": {d: report[d]["best"] for d in AREA.depth_dates},
+                        "combine": AREA.depth_combine}
 write("sdb_cal_min", np.where(np.isfinite(zmin), zmin, NODATA))
-# adancimea conservatoare: minimul pe date al (estimare - eroarea tipica in apa < 10 m)
+# adancimea conservatoare: minimul (sau mediana) pe date al (estimare - eroarea tipica in apa < 10 m)
 write("sdb_cal_safe", np.where(np.isfinite(zsafe), zsafe, NODATA))
 
 # adancimea minima a apei optic adanci, din ICESat-2 (percentila 5)

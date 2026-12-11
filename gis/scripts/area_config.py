@@ -18,8 +18,11 @@ TILE_RE = re.compile(r"^\d{3}-\d{4}$")         # <E km>-<N km> (coltul NV al dal
 DATE_RE = re.compile(r"^\d{8}$")
 SCENE_RE = re.compile(r"^\d{8}_\d{6}_\d{2}_[0-9a-f]{4}$")
 CLIP_KEYS = {"north", "south", "west", "east"}
+MODELS = ("stumpf", "stumpf2", "lyzenga")         # modelele din calibrate_sdb.py
+COMBINE = ("min", "median")
+PLANET_NODATA = ("land", "lidar")
 REQUIRED = ("name", "output_dir", "bbox_ll", "lidar_tiles", "planet", "icesat2_polygon", "ortho_margin_m",
-            "s2_grid_32631", "wave_point")
+            "s2_grid_32631", "wave_point", "depth", "edges")
 
 
 class AreaConfigError(Exception):
@@ -104,6 +107,33 @@ class Area:
             _fail(f"area '{code}': layer_clip may only have the keys {sorted(CLIP_KEYS)} (degrees)")
         self.layer_clip = {k: float(v) for k, v in clip.items()}
 
+        dep = cfg["depth"]
+        if not isinstance(dep, dict) or set(dep) - {"dates", "models", "combine"}:
+            _fail(f"area '{code}': depth must be {{\"dates\": .., \"models\": .., \"combine\": ..}}")
+        dd = dep.get("dates", "all")
+        if dd == "all":
+            self.depth_dates = list(self.date_list)
+        elif isinstance(dd, list) and dd and all(d in self.dates for d in dd):
+            self.depth_dates = sorted(set(dd))
+        else:
+            _fail(f"area '{code}': depth.dates must be \"all\" or a non-empty list of planet dates {self.date_list}")
+        mm = dep.get("models", "auto")
+        if mm == "auto":
+            mm = {}
+        if not isinstance(mm, dict) or set(mm) - set(self.depth_dates):
+            _fail(f"area '{code}': depth.models must be \"auto\" or {{date: model}} for dates in {self.depth_dates}")
+        for d, m in mm.items():
+            if m != "auto" and m not in MODELS:
+                _fail(f"area '{code}': depth.models['{d}'] = '{m}'; use auto or one of {', '.join(MODELS)}")
+        self.depth_models = {d: mm.get(d, "auto") for d in self.depth_dates}
+        self.depth_combine = dep.get("combine", "min")
+        if self.depth_combine not in COMBINE:
+            _fail(f"area '{code}': depth.combine must be one of {COMBINE}")
+        edges = cfg["edges"]
+        if not isinstance(edges, dict) or edges.get("planet_nodata") not in PLANET_NODATA:
+            _fail(f"area '{code}': edges.planet_nodata must be one of {PLANET_NODATA}")
+        self.planet_nodata = edges["planet_nodata"]
+
     # ---------------------------------------------------------------- cai
     def path(self, *parts):
         """Cale in folderul de iesiri al zonei, ex. AREA.path("water", "water_mask.tif")."""
@@ -153,6 +183,50 @@ class Area:
         if missing:
             _fail(f"area '{self.code}': {len(missing)} Planet files missing in {self.planet_dir}, "
                   f"e.g. {', '.join(missing[:3])}")
+
+    def combine_depths(self, values):
+        """Combina adancimile pe date dupa depth.combine (min = cea mai mica, median); ignora None/NaN."""
+        v = [x for x in values if x is not None and x == x]
+        if not v:
+            return None
+        if self.depth_combine == "min":
+            return min(v)
+        v = sorted(v)
+        k = len(v) // 2
+        return v[k] if len(v) % 2 else (v[k - 1] + v[k]) / 2
+
+    # ---------------------------------------------------------------- marginea imaginii Planet
+    def ray_blockers(self, water, gt, wkt):
+        """Celulele care opresc o raza (valuri) pe grila mastii de apa Planet (3 m), ca matrice booleana.
+
+        edges.planet_nodata = "land": tot ce nu e apa opreste raza, inclusiv lipsa datelor Planet (ca in Task A).
+        edges.planet_nodata = "lidar": unde data de referinta nu are pixeli senini (water/planet_valid.tif = 0)
+        decide masca marii LiDAR (lidar/sea_mask_1m.tif, 0 = uscat); unde nu e nici LiDAR, celula ia clasa celui
+        mai apropiat pixel Planet senin (comanda Planet e o fasie de coasta: lipsa datelor din larg devine mare,
+        cea din interiorul insulei devine uscat). Razele care ies din grila raman deschise, ca inainte.
+        """
+        if self.planet_nodata == "land":
+            return ~water
+        import numpy as np
+        from osgeo import gdal
+        from scipy import ndimage
+        pv, sm = self.path("water", "planet_valid.tif"), self.path("lidar", "sea_mask_1m.tif")
+        for p in (pv, sm):
+            if not os.path.exists(p):
+                _fail(f"area '{self.code}': edges.planet_nodata = lidar needs {p} (run water_products.py and "
+                      "cliff_analysis.py first)")
+        valid = gdal.Open(pv).ReadAsArray() == 1
+        if valid.shape != water.shape:
+            _fail(f"area '{self.code}': {pv} does not match the water mask grid; rerun water_products.py")
+        h, w = water.shape
+        ds = gdal.Warp("", sm, format="MEM", dstSRS=wkt, outputBounds=(gt[0], gt[3] + h * gt[5], gt[0] + w * gt[1], gt[3]),
+                       width=w, height=h, resampleAlg="near", srcNodata=255, dstNodata=255)
+        lid = ds.GetRasterBand(1).ReadAsArray()
+        ds = None
+        iy, ix = ndimage.distance_transform_edt(~valid, return_distances=False, return_indices=True)
+        nearest_land = ~water[iy, ix]               # clasa celui mai apropiat pixel Planet senin
+        del iy, ix
+        return np.where(valid, ~water, np.where(lid != 255, lid == 0, nearest_land))
 
     def describe(self):
         return f"[area] {self.code} ({self.name}) -> {self.out}"

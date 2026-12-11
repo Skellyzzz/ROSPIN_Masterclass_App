@@ -21,9 +21,13 @@
       "s2_grid_32631": [523611.0, 4370322.0, 527751.0, 4373790.0],
       "wave_point": {"lat": 39.497, "lon": 3.335},
       "layer_clip": {"north": 39.5063},
+      "depth": {"dates": "all", "models": "auto", "combine": "min"},
+      "edges": {"planet_nodata": "land"},
       "_notes": {
-        "planet": "one frame per date: load_date() puts every frame of a date on the reference grid; the first frame has priority",
+        "planet": "frames per date, in priority order: load_date() mosaics them on the common 3 m grid of all the area's frames, the first frame wins where several are clear; east_coast uses one full-grid frame per date",
         "s2_grid_32631": "Sentinel-2 output grid (10 m, EPSG:32631): the extent of the autumn 2026 Planet scenes, kept so results stay comparable",
+        "depth": "Planet dates used for depth, model per date (auto = lowest error in 0-10 m vs ICESat-2, or stumpf / stumpf2 / lyzenga) and how dates are combined (min = shallowest, median); see README -> Areas",
+        "edges": "where Planet has no clear data: land = counts as land (Task A behaviour), lidar = the LiDAR sea mask decides, else the nearest clear Planet pixel (sea beyond the order strip, land inland)",
         "layer_clip": "web map layers stop at the LiDAR edge N 4373000 (EPSG:25831), which is 39.50626 N at E 525000; rounded up so the seabed layer keeps its last row"
       }
     }

@@ -1,6 +1,9 @@
 {
   "20240828": {
     "best": "stumpf",
+    "selection": "auto",
+    "auto_best": "stumpf",
+    "used_for_depth": true,
     "u_shallow_m": 1.25,
     "stumpf": {
       "n": 890,
@@ -122,6 +125,9 @@
   },
   "20250831": {
     "best": "lyzenga",
+    "selection": "auto",
+    "auto_best": "lyzenga",
+    "used_for_depth": true,
     "u_shallow_m": 2.63,
     "stumpf": {
       "n": 804,
@@ -243,6 +249,9 @@
   },
   "20260830": {
     "best": "lyzenga",
+    "selection": "auto",
+    "auto_best": "lyzenga",
+    "used_for_depth": true,
     "u_shallow_m": 2.1,
     "stumpf": {
       "n": 872,
@@ -361,6 +370,19 @@
         -10.1896
       ]
     }
+  },
+  "depth_rule": {
+    "dates": [
+      "20240828",
+      "20250831",
+      "20260830"
+    ],
+    "models": {
+      "20240828": "stumpf",
+      "20250831": "lyzenga",
+      "20260830": "lyzenga"
+    },
+    "combine": "min"
   },
   "optically_deep_icesat2_depth_p5_p50": [
     15.9,
