@@ -27,36 +27,36 @@ from osgeo import gdal, ogr, osr
 from scipy import ndimage
 
 
-def _project_root():
-    """Folderul proiectului: variabila DIVESPOT_ROOT, folderul proiectului QGIS deschis sau parintele lui scripts/."""
+def _load_area():
+    """Zona de lucru (DIVESPOT_AREA, implicit east_coast) din gis/areas.json; vezi scripts/area_config.py."""
+    import importlib
     import os as _os
     import sys as _sys
-    if _os.environ.get("DIVESPOT_ROOT"):
-        return _os.environ["DIVESPOT_ROOT"].replace("\\", "/")
-    if "qgis.core" in _sys.modules:
+    root = _os.environ.get("DIVESPOT_ROOT", "")
+    if not root and "qgis.core" in _sys.modules:
         from qgis.core import QgsProject
         home = QgsProject.instance().homePath()
-        if home and _os.path.isdir(_os.path.join(home, "scripts")):
-            return home
-    return _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))).replace("\\", "/")
+        root = home if home and _os.path.isdir(_os.path.join(home, "scripts")) else ""
+    if not root:
+        root = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+    root = root.replace("\\", "/")
+    if f"{root}/scripts" not in _sys.path:
+        _sys.path.insert(0, f"{root}/scripts")
+    import area_config
+    return importlib.reload(area_config).load(root)
 
 
-_ROOT = _project_root()
+AREA = _load_area()
 
-ROOT = f"{_ROOT}"
-LID = f"{ROOT}/outputs/lidar"
-WAT = f"{ROOT}/outputs/water"
-SPOTS = f"{ROOT}/outputs/spots"
-PS = f"{ROOT}/Mallorca_Coast_psscene_analytic_8b_sr_udm2/PSScene"
+LID = AREA.path("lidar")
+WAT = AREA.path("water")
+SPOTS = AREA.path("spots")
+PS = AREA.planet_dir
 os.makedirs(SPOTS, exist_ok=True)
 NODATA = -9999.0
 
-DATES = {
-    # aceleasi scene ca in water_products.py (metadata pentru unghiul soarelui / umbre)
-    "20240828": "20240828_100039_35_24c8",
-    "20250831": "20250831_110155_65_2522",
-    "20260830": "20260830_103523_02_2571",
-}
+# prima scena a fiecarei date din areas.json (metadata pentru unghiul soarelui / umbre)
+DATES = {d: AREA.first_scene(d) for d in AREA.date_list}
 
 # ------------------------------------------------------------------ citire
 dtm_ds = gdal.Open(f"{LID}/dtm_1m.tif")
@@ -157,7 +157,7 @@ for date, sid in DATES.items():
 bottom = {}
 sdb = {}
 # adancimea calibrata cu ICESat-2 (calibrate_sdb.py) + eroarea tipica in apa < 10 m
-CAL = json.load(open(f"{ROOT}/outputs/icesat2/calibration_report.json"))
+CAL = json.load(open(AREA.path("icesat2", "calibration_report.json")))
 U = {d: CAL[d]["u_shallow_m"] for d in DATES if d in CAL}
 DEEP_MIN = CAL.get("optically_deep_icesat2_depth_p5_p50", [17.0])[0]
 for date in DATES:
@@ -169,12 +169,12 @@ for date in DATES:
 # fractii pe 1 m din ortofoto 25 cm (ortho_rocks.py); -1 = in afara fasiei de coasta
 ORTHO = {}
 for nm in ("foam", "rock", "darkobj", "bottomvis"):
-    p = f"{ROOT}/outputs/ortho/ortho_{nm}_frac_1m.tif"
+    p = AREA.path("ortho", f"ortho_{nm}_frac_1m.tif")
     if os.path.exists(p):
         ORTHO[nm] = gdal.Open(p).ReadAsArray()
 # tipul fundului din harta bionomica IDEIB (seabed_type.py); 0 = necartografiat
 SEABED = None
-_sb = f"{ROOT}/outputs/seabed/seabed_type_1m.tif"
+_sb = AREA.path("seabed", "seabed_type_1m.tif")
 if os.path.exists(_sb):
     SEABED = gdal.Open(_sb).ReadAsArray()
 SEABED_NAMES = {1: "nisip", 2: "nisip + Posidonia", 3: "Posidonia", 4: "Cymodocea pe nisip",

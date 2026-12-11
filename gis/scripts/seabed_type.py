@@ -16,24 +16,28 @@ import json
 from osgeo import gdal, ogr, osr
 
 
-def _project_root():
-    """Folderul proiectului: variabila DIVESPOT_ROOT, folderul proiectului QGIS deschis sau parintele lui scripts/."""
+def _load_area():
+    """Zona de lucru (DIVESPOT_AREA, implicit east_coast) din gis/areas.json; vezi scripts/area_config.py."""
+    import importlib
     import os as _os
     import sys as _sys
-    if _os.environ.get("DIVESPOT_ROOT"):
-        return _os.environ["DIVESPOT_ROOT"].replace("\\", "/")
-    if "qgis.core" in _sys.modules:
+    root = _os.environ.get("DIVESPOT_ROOT", "")
+    if not root and "qgis.core" in _sys.modules:
         from qgis.core import QgsProject
         home = QgsProject.instance().homePath()
-        if home and _os.path.isdir(_os.path.join(home, "scripts")):
-            return home
-    return _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))).replace("\\", "/")
+        root = home if home and _os.path.isdir(_os.path.join(home, "scripts")) else ""
+    if not root:
+        root = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+    root = root.replace("\\", "/")
+    if f"{root}/scripts" not in _sys.path:
+        _sys.path.insert(0, f"{root}/scripts")
+    import area_config
+    return importlib.reload(area_config).load(root)
 
 
-_ROOT = _project_root()
+AREA = _load_area()
 
-ROOT = f"{_ROOT}"
-SB = f"{ROOT}/outputs/seabed"
+SB = AREA.path("seabed")
 NAMES = {1: "nisip", 2: "nisip + Posidonia", 3: "Posidonia", 4: "Cymodocea pe nisip",
          5: "stanca cu alge", 6: "stanca cu alge + Posidonia", 9: "alt tip"}
 
@@ -92,7 +96,7 @@ out = drv.CopyDataSource(mem, gp)
 out = None
 
 # raster pe grila LiDAR 1 m (poligoanele mici, ex. Posidonia peste nisip, se suprapun: ordinea conteaza)
-dtm = gdal.Open(f"{ROOT}/outputs/lidar/dtm_1m.tif")
+dtm = gdal.Open(AREA.path("lidar", "dtm_1m.tif"))
 r = gdal.GetDriverByName("GTiff").Create(f"{SB}/seabed_type_1m.tif", dtm.RasterXSize, dtm.RasterYSize, 1,
                                          gdal.GDT_Byte, ["COMPRESS=DEFLATE"])
 r.SetGeoTransform(dtm.GetGeoTransform())

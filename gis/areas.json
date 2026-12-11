@@ -1,0 +1,31 @@
+{
+  "_doc": "One entry per area. Scripts pick the area from the DIVESPOT_AREA environment variable (default east_coast); see scripts/area_config.py and README -> Areas. Paths are relative to gis/.",
+  "default_area": "east_coast",
+  "areas": {
+    "east_coast": {
+      "name": "East coast test strip (Cala Varques)",
+      "output_dir": "outputs",
+      "bbox_ll": [3.27, 39.48, 3.33, 39.52],
+      "lidar_tiles": ["525-4372", "525-4373"],
+      "planet": {
+        "folder": "Mallorca_Coast_psscene_analytic_8b_sr_udm2/PSScene",
+        "dates": {
+          "20240828": ["20240828_100039_35_24c8"],
+          "20250831": ["20250831_110155_65_2522"],
+          "20260830": ["20260830_103523_02_2571"]
+        },
+        "reference_date": "20260830"
+      },
+      "icesat2_polygon": [[3.270, 39.478], [3.335, 39.478], [3.335, 39.518], [3.270, 39.518]],
+      "ortho_margin_m": 20,
+      "s2_grid_32631": [523611.0, 4370322.0, 527751.0, 4373790.0],
+      "wave_point": {"lat": 39.497, "lon": 3.335},
+      "layer_clip": {"north": 39.5063},
+      "_notes": {
+        "planet": "one frame per date: load_date() puts every frame of a date on the reference grid; the first frame has priority",
+        "s2_grid_32631": "Sentinel-2 output grid (10 m, EPSG:32631): the extent of the autumn 2026 Planet scenes, kept so results stay comparable",
+        "layer_clip": "web map layers stop at the LiDAR edge N 4373000 (EPSG:25831), which is 39.50626 N at E 525000; rounded up so the seabed layer keeps its last row"
+      }
+    }
+  }
+}

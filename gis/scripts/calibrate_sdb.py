@@ -17,26 +17,31 @@ import numpy as np
 from osgeo import gdal
 
 
-def _project_root():
-    """Folderul proiectului: variabila DIVESPOT_ROOT, folderul proiectului QGIS deschis sau parintele lui scripts/."""
+def _load_area():
+    """Zona de lucru (DIVESPOT_AREA, implicit east_coast) din gis/areas.json; vezi scripts/area_config.py."""
+    import importlib
     import os as _os
     import sys as _sys
-    if _os.environ.get("DIVESPOT_ROOT"):
-        return _os.environ["DIVESPOT_ROOT"].replace("\\", "/")
-    if "qgis.core" in _sys.modules:
+    root = _os.environ.get("DIVESPOT_ROOT", "")
+    if not root and "qgis.core" in _sys.modules:
         from qgis.core import QgsProject
         home = QgsProject.instance().homePath()
-        if home and _os.path.isdir(_os.path.join(home, "scripts")):
-            return home
-    return _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))).replace("\\", "/")
+        root = home if home and _os.path.isdir(_os.path.join(home, "scripts")) else ""
+    if not root:
+        root = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+    root = root.replace("\\", "/")
+    if f"{root}/scripts" not in _sys.path:
+        _sys.path.insert(0, f"{root}/scripts")
+    import area_config
+    return importlib.reload(area_config).load(root)
 
 
-_ROOT = _project_root()
+AREA = _load_area()
 
-W = f"{_ROOT}/outputs/water"
-I2 = f"{_ROOT}/outputs/icesat2"
+W = AREA.path("water")
+I2 = AREA.path("icesat2")
 NODATA = -9999.0
-DATES = ["20240828", "20250831", "20260830"]   # aceleasi date ca in water_products.py
+DATES = AREA.date_list   # aceleasi date ca in water_products.py (areas.json -> planet.dates)
 CONF_MIN = 0.75
 Z_MAX_FIT = 25.0   # peste ~20-25 m fundul nu mai e vizibil -> nu calibram acolo
 

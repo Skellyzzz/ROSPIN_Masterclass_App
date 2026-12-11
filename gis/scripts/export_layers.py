@@ -12,6 +12,8 @@ Outputs (in outputs/webapp/layers/):
     sentinel2.png
     layers.json
 
+Area: DIVESPOT_AREA (areas.json); images are cut to the area's layer_clip so neighbouring areas don't overlap.
+
 License guard:
     Raw PlanetScope PSScene imagery (*psscene*, AnalyticMS_SR, udm2, rho_corr_*)
     is never read or exported. Only derived products and open datasets are exported.
@@ -31,19 +33,27 @@ from osgeo import gdal
 gdal.UseExceptions()
 
 
-def _project_root():
-    if os.environ.get("DIVESPOT_ROOT"):
-        return os.environ["DIVESPOT_ROOT"].replace("\\", "/")
-    if "qgis.core" in sys.modules:
+def _load_area():
+    """Zona de lucru (DIVESPOT_AREA, implicit east_coast) din gis/areas.json; vezi scripts/area_config.py."""
+    import importlib
+    import os as _os
+    import sys as _sys
+    root = _os.environ.get("DIVESPOT_ROOT", "")
+    if not root and "qgis.core" in _sys.modules:
         from qgis.core import QgsProject
         home = QgsProject.instance().homePath()
-        if home and os.path.isdir(os.path.join(home, "scripts")):
-            return home.replace("\\", "/")
-    return os.path.dirname(os.path.dirname(os.path.abspath(__file__))).replace("\\", "/")
+        root = home if home and _os.path.isdir(_os.path.join(home, "scripts")) else ""
+    if not root:
+        root = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+    root = root.replace("\\", "/")
+    if f"{root}/scripts" not in _sys.path:
+        _sys.path.insert(0, f"{root}/scripts")
+    import area_config
+    return importlib.reload(area_config).load(root)
 
 
-ROOT = _project_root()
-OUT_ROOT = f"{ROOT}/outputs"
+AREA = _load_area()
+OUT_ROOT = AREA.out
 LAYERS_DIR = f"{OUT_ROOT}/webapp/layers"
 os.makedirs(LAYERS_DIR, exist_ok=True)
 
@@ -89,18 +99,39 @@ def _warp_to_4326(src_ds_or_path, resampling, dst_nodata):
     )
     warped = gdal.Warp("", src_ds_or_path, options=opts)
     gt = warped.GetGeoTransform()
-    w, h = warped.RasterXSize, warped.RasterYSize
+    arr = warped.GetRasterBand(1).ReadAsArray()
+    warped = None
+    arr, gt = _clip_to_area(arr, gt)
+    h, w = arr.shape
     west = gt[0]
     north = gt[3]
     east = west + w * gt[1]
     south = north + h * gt[5]
-    arr = warped.GetRasterBand(1).ReadAsArray()
-    warped = None
     bounds = [
         [round(float(south), 6), round(float(west), 6)],
         [round(float(north), 6), round(float(east), 6)],
     ]
     return arr, bounds
+
+
+def _clip_to_area(arr, gt):
+    """Taie imaginea la AREA.layer_clip (grade): pastreaza doar randurile / coloanele intregi al caror centru e
+    in interior, deci pixelii ramasi sunt identici cu cei din imaginea netaiata. Zonele vecine impart granita
+    (ex. east_coast north = porto_cristo south), ca imaginile lor sa nu se suprapuna pe harta."""
+    clip = AREA.layer_clip
+    if not clip:
+        return arr, gt
+    h, w = arr.shape
+    lat = gt[3] + (np.arange(h) + 0.5) * gt[5]
+    lon = gt[0] + (np.arange(w) + 0.5) * gt[1]
+    rows = (lat < clip.get("north", np.inf)) & (lat >= clip.get("south", -np.inf))
+    cols = (lon >= clip.get("west", -np.inf)) & (lon < clip.get("east", np.inf))
+    if not rows.any() or not cols.any():
+        return arr[:0, :0], gt
+    r0, r1 = np.nonzero(rows)[0][[0, -1]]
+    c0, c1 = np.nonzero(cols)[0][[0, -1]]
+    gt = (gt[0] + c0 * gt[1], gt[1], gt[2], gt[3] + r0 * gt[5], gt[4], gt[5])
+    return arr[r0:r1 + 1, c0:c1 + 1], gt
 
 
 def _build_wave_exposure_mem():
@@ -300,6 +331,9 @@ def main():
         arr, bounds = _warp_to_4326(src, spec["resampling"], spec["nodata"])
         if not isinstance(src, str):
             src = None
+        if arr.size == 0:
+            print(f"Skipped {spec['id']}: nothing left inside layer_clip {AREA.layer_clip}")
+            continue
 
         png_name = f"{spec['id']}.png"
         png_path = f"{LAYERS_DIR}/{png_name}"

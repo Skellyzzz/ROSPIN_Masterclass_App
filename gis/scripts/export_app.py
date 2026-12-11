@@ -13,24 +13,28 @@ import os
 from osgeo import ogr, osr
 
 
-def _project_root():
-    """Folderul proiectului: variabila DIVESPOT_ROOT, folderul proiectului QGIS deschis sau parintele lui scripts/."""
+def _load_area():
+    """Zona de lucru (DIVESPOT_AREA, implicit east_coast) din gis/areas.json; vezi scripts/area_config.py."""
+    import importlib
     import os as _os
     import sys as _sys
-    if _os.environ.get("DIVESPOT_ROOT"):
-        return _os.environ["DIVESPOT_ROOT"].replace("\\", "/")
-    if "qgis.core" in _sys.modules:
+    root = _os.environ.get("DIVESPOT_ROOT", "")
+    if not root and "qgis.core" in _sys.modules:
         from qgis.core import QgsProject
         home = QgsProject.instance().homePath()
-        if home and _os.path.isdir(_os.path.join(home, "scripts")):
-            return home
-    return _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))).replace("\\", "/")
+        root = home if home and _os.path.isdir(_os.path.join(home, "scripts")) else ""
+    if not root:
+        root = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+    root = root.replace("\\", "/")
+    if f"{root}/scripts" not in _sys.path:
+        _sys.path.insert(0, f"{root}/scripts")
+    import area_config
+    return importlib.reload(area_config).load(root)
 
 
-_ROOT = _project_root()
+AREA = _load_area()
 
-ROOT = f"{_ROOT}"
-OUT = f"{ROOT}/outputs/webapp"
+OUT = AREA.path("webapp")
 os.makedirs(OUT, exist_ok=True)
 
 src = osr.SpatialReference(); src.ImportFromEPSG(25831)
@@ -43,9 +47,9 @@ def _load(path):
     return json.load(open(path)) if os.path.exists(path) else {}
 
 
-s2 = _load(f"{ROOT}/outputs/s2/s2_spot_stats.json")
-wave_m = _load(f"{ROOT}/outputs/waves/wave_monthly_spots.json")
-sst = _load(f"{ROOT}/outputs/waves/sst_monthly.json")
+s2 = _load(AREA.path("s2", "s2_spot_stats.json"))
+wave_m = _load(AREA.path("waves", "wave_monthly_spots.json"))
+sst = _load(AREA.path("waves", "sst_monthly.json"))
 CALM_MIN, SST_MIN, FOAM_MAX = 80, 21.0, 25
 
 KEEP = ["height_m", "clearance_m", "face_angle_deg", "difficulty", "difficulty_txt", "min_depth_req_m",
@@ -57,7 +61,7 @@ KEEP = ["height_m", "clearance_m", "face_angle_deg", "difficulty", "difficulty_t
         # coduri neutre fata de limba pentru aplicatie (cliff_analysis.py, wave_exposure.py)
         "seabed_code", "bottom_code", "exit_code", "exposure_code", "open_deg", "open_from_deg", "open_to_deg"]
 
-ds = ogr.Open(f"{ROOT}/outputs/spots/cliff_spots.gpkg")
+ds = ogr.Open(AREA.path("spots", "cliff_spots.gpkg"))
 jumps = {f.GetFID(): f.GetGeometryRef().Clone() for f in ds.GetLayer("jumps")}
 # traseul de inot pana la iesire, [[lon, lat], ...] (5 zecimale ~ 1 m)
 swim = {}
@@ -99,8 +103,8 @@ for f in ds.GetLayer("spots"):
 ds = None
 
 meta = {"generated": __import__("datetime").date.today().isoformat(),
-        "wave_point": {"lat": 39.497, "lon": 3.335},
-        "s2_monthly": _load(f"{ROOT}/outputs/s2/s2_monthly.json") or None, "sst_monthly": sst or None,
+        "wave_point": AREA.wave_point,
+        "s2_monthly": _load(AREA.path("s2", "s2_monthly.json")) or None, "sst_monthly": sst or None,
         "best_rule": {"calm_min_pct": CALM_MIN, "sst_min_c": SST_MIN, "foam_max_pct": FOAM_MAX}}
 with open(f"{OUT}/spots.js", "w", encoding="utf-8") as fh:
     fh.write("window.SPOTS = ")

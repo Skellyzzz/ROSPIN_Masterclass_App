@@ -28,27 +28,31 @@ from rasterio.warp import Resampling, reproject
 from rasterio.windows import from_bounds
 
 
-def _project_root():
-    """Folderul proiectului: variabila DIVESPOT_ROOT, folderul proiectului QGIS deschis sau parintele lui scripts/."""
+def _load_area():
+    """Zona de lucru (DIVESPOT_AREA, implicit east_coast) din gis/areas.json; vezi scripts/area_config.py."""
+    import importlib
     import os as _os
     import sys as _sys
-    if _os.environ.get("DIVESPOT_ROOT"):
-        return _os.environ["DIVESPOT_ROOT"].replace("\\", "/")
-    if "qgis.core" in _sys.modules:
+    root = _os.environ.get("DIVESPOT_ROOT", "")
+    if not root and "qgis.core" in _sys.modules:
         from qgis.core import QgsProject
         home = QgsProject.instance().homePath()
-        if home and _os.path.isdir(_os.path.join(home, "scripts")):
-            return home
-    return _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))).replace("\\", "/")
+        root = home if home and _os.path.isdir(_os.path.join(home, "scripts")) else ""
+    if not root:
+        root = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+    root = root.replace("\\", "/")
+    if f"{root}/scripts" not in _sys.path:
+        _sys.path.insert(0, f"{root}/scripts")
+    import area_config
+    return importlib.reload(area_config).load(root)
 
 
-_ROOT = _project_root()
+AREA = _load_area()
 
-ROOT = f"{_ROOT}"
-OUT = f"{ROOT}/outputs/s2"
+OUT = AREA.path("s2")
 os.makedirs(OUT, exist_ok=True)
-BBOX_LL = [3.27, 39.48, 3.33, 39.52]
-B = (523611.0, 4370322.0, 527751.0, 4373790.0)   # extinderea Planet in EPSG:32631
+BBOX_LL = AREA.bbox_ll            # cautarea scenelor (STAC), lon/lat
+B = AREA.s2_grid_32631             # grila de iesire 10 m in EPSG:32631 (areas.json -> s2_grid_32631)
 RES = 10.0
 W, H = int((B[2] - B[0]) / RES), int((B[3] - B[1]) / RES)
 DST_T = rasterio.transform.from_origin(B[0], B[3], RES, RES)
@@ -83,7 +87,7 @@ days = sorted(by_day)
 print(f"scene: {len(items)} gasite, {len(days)} zile unice", flush=True)
 
 # masca de apa Planet -> 10 m
-with rasterio.open(f"{ROOT}/outputs/water/water_mask.tif") as src:
+with rasterio.open(AREA.path("water", "water_mask.tif")) as src:
     wm = np.zeros((H, W), "uint8")
     reproject(src.read(1), wm, src_transform=src.transform, src_crs=src.crs, dst_transform=DST_T,
               dst_crs="EPSG:32631", resampling=Resampling.mode)
@@ -217,7 +221,7 @@ json.dump(monthly, open(f"{OUT}/s2_monthly.json", "w"), indent=1)
 try:
     import geopandas as gpd
 
-    j = gpd.read_file(f"{ROOT}/outputs/spots/cliff_spots.gpkg", layer="jumps").to_crs(32631)
+    j = gpd.read_file(AREA.path("spots", "cliff_spots.gpkg"), layer="jumps").to_crs(32631)
     spot = {}
     yy, xx = np.mgrid[0:H, 0:W]
     cx = B[0] + (xx + 0.5) * RES

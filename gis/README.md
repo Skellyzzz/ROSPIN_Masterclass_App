@@ -76,7 +76,7 @@ to Extreme (> 20 m).
 | 8 | `wave_exposure.py` – wave exposure and monthly calm days per spot | QGIS |
 | 9 | `osm_access.py` – access from OpenStreetMap | QGIS |
 | 10 | `s2_timeseries.py` – Sentinel-2 monthly statistics | venv |
-| 11 | `export_app.py`, `export_tiles.py` – web app data and 3D tiles | QGIS / venv |
+| 11 | `export_app.py`, `export_tiles.py`, `export_layers.py` – web app data, 3D tiles and map layers | QGIS / venv / QGIS |
 | 12 | `load_layers.py` – loads and styles all layers in the QGIS project | QGIS |
 
 The digital terrain model (`outputs/lidar/dtm_1m.tif`) is built from LiDAR classes 2 (ground) and 9 (water) with the
@@ -104,6 +104,42 @@ All commands below run from the `gis/` folder.
 
 Scripts find the project folder automatically (the open QGIS project, or the parent of `scripts/`); set
 `DIVESPOT_ROOT` to override it.
+
+### Areas
+
+Every area-specific value (LiDAR tiles, Planet scenes per date, reference date, ICESat-2 search polygon,
+Sentinel-2 grid, wave point, map-layer clip) lives in [`areas.json`](areas.json), one entry per area code. All
+scripts read it through one helper, `scripts/area_config.py`, which validates the entry and stops with a clear
+message if something is missing or wrong. The area is chosen with the environment variable `DIVESPOT_AREA`
+(default `east_coast`, the test strip; its outputs stay in `outputs/`).
+
+- QGIS Python console: set the area once, then run the steps as usual:
+  `import os; os.environ["DIVESPOT_AREA"] = "porto_cristo"`
+- Shell / venv steps: `DIVESPOT_AREA=porto_cristo .venv-icesat2/bin/python scripts/s2_timeseries.py`
+
+Each script prints the area it uses (`[area] east_coast (...) -> .../outputs`) as its first line.
+
+### Running steps headless (Flatpak QGIS on Linux)
+
+`tools/run_qgis_step.sh <step>` runs one script in the Flatpak QGIS 4.4 (`org.qgis.qgis`, with PDAL) without the
+GUI, the same way as the Python console: it opens `cliff_dive_spot_finder.qgz`, initialises Processing and runs
+`scripts/<step>.py`. It logs to `~/divespot_logs/<step>_<area>_<time>.log` (or `DIVESPOT_LOG_DIR`), with time and
+peak memory at the end, and returns the step's exit code.
+
+    DIVESPOT_AREA=east_coast tools/run_qgis_step.sh cliff_analysis
+
+The Flatpak QGIS has no scipy, matplotlib or pip (`cliff_analysis.py`, `ortho_rocks.py` need scipy;
+`export_layers.py` needs matplotlib). Install them once, with any host Python 3 pip, into
+`tools/pylib-flatpak/` (ignored by git); the runner puts that folder on `PYTHONPATH`:
+
+    .venv-icesat2/bin/pip install --target tools/pylib-flatpak --python-version 3.13 --implementation cp \
+        --abi cp313 --platform manylinux2014_x86_64 --only-binary=:all: --no-deps -r tools/flatpak-pylib.txt
+
+`--no-deps` matters: numpy must stay the Flatpak's own (1.26); a numpy 2 copy in that folder breaks GDAL inside
+QGIS. Check with
+`flatpak run --env=PYTHONPATH=$PWD/tools/pylib-flatpak --command=python3 org.qgis.qgis -c "import scipy, matplotlib"`.
+If your QGIS has a different Python version, change `--python-version`/`--abi` to match
+(`flatpak run --command=python3 org.qgis.qgis --version`).
 
 ## Team
 

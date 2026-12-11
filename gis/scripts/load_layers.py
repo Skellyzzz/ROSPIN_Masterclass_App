@@ -10,23 +10,28 @@ from qgis.core import (Qgis, QgsProject, QgsRasterLayer, QgsVectorLayer, QgsColo
 from qgis.PyQt.QtGui import QColor, QFont
 
 
-def _project_root():
-    """Folderul proiectului: variabila DIVESPOT_ROOT, folderul proiectului QGIS deschis sau parintele lui scripts/."""
+def _load_area():
+    """Zona de lucru (DIVESPOT_AREA, implicit east_coast) din gis/areas.json; vezi scripts/area_config.py."""
+    import importlib
     import os as _os
     import sys as _sys
-    if _os.environ.get("DIVESPOT_ROOT"):
-        return _os.environ["DIVESPOT_ROOT"].replace("\\", "/")
-    if "qgis.core" in _sys.modules:
+    root = _os.environ.get("DIVESPOT_ROOT", "")
+    if not root and "qgis.core" in _sys.modules:
         from qgis.core import QgsProject
         home = QgsProject.instance().homePath()
-        if home and _os.path.isdir(_os.path.join(home, "scripts")):
-            return home
-    return _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))).replace("\\", "/")
+        root = home if home and _os.path.isdir(_os.path.join(home, "scripts")) else ""
+    if not root:
+        root = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+    root = root.replace("\\", "/")
+    if f"{root}/scripts" not in _sys.path:
+        _sys.path.insert(0, f"{root}/scripts")
+    import area_config
+    return importlib.reload(area_config).load(root)
 
 
-_ROOT = _project_root()
+AREA = _load_area()
 
-ROOT = f"{_ROOT}/outputs"
+ROOT = AREA.out
 P = QgsProject.instance()
 tree = P.layerTreeRoot()
 
@@ -153,7 +158,7 @@ ramp(lyr, "Viridis", 0, 80, opacity=0.8)
 lyr = add_raster(f"{ROOT}/lidar/dtm_1m.tif", "Relief umbrit (DTM 1 m)", g_cliff, True)
 lyr.setRenderer(QgsHillshadeRenderer(lyr.dataProvider(), 1, 315, 45))
 lyr.setOpacity(0.35)
-for d in ["20260924", "20261014", "20261022"]:
+for d in AREA.date_list:
     lyr = add_raster(f"{ROOT}/lidar/shadow_{d}.tif", f"Umbra stancilor {d}", g_cliff)
     paletted(lyr, [(1, "#000000", "umbra")], 0.5)
 lyr = add_raster(f"{ROOT}/lidar/sea_mask_1m.tif", "Masca marii 1 m", g_cliff)
@@ -269,7 +274,7 @@ ramp(lyr, "Greys", 0, 500)
 # ---------------------------------------------------------------- apa pe date
 g_d = group("Apa - pe date", 5)
 g_d.setExpanded(False)
-for d in ["20260924", "20261014", "20261022"]:
+for d in AREA.date_list:
     sub = g_d.addGroup(d)
     sub.setExpanded(False)
     sub.setItemVisibilityChecked(False)

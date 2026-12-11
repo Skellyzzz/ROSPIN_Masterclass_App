@@ -35,26 +35,30 @@ from scipy import ndimage
 from scipy.spatial import cKDTree
 
 
-def _project_root():
-    """Folderul proiectului: variabila DIVESPOT_ROOT, folderul proiectului QGIS deschis sau parintele lui scripts/."""
+def _load_area():
+    """Zona de lucru (DIVESPOT_AREA, implicit east_coast) din gis/areas.json; vezi scripts/area_config.py."""
+    import importlib
     import os as _os
     import sys as _sys
-    if _os.environ.get("DIVESPOT_ROOT"):
-        return _os.environ["DIVESPOT_ROOT"].replace("\\", "/")
-    if "qgis.core" in _sys.modules:
+    root = _os.environ.get("DIVESPOT_ROOT", "")
+    if not root and "qgis.core" in _sys.modules:
         from qgis.core import QgsProject
         home = QgsProject.instance().homePath()
-        if home and _os.path.isdir(_os.path.join(home, "scripts")):
-            return home
-    return _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))).replace("\\", "/")
+        root = home if home and _os.path.isdir(_os.path.join(home, "scripts")) else ""
+    if not root:
+        root = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+    root = root.replace("\\", "/")
+    if f"{root}/scripts" not in _sys.path:
+        _sys.path.insert(0, f"{root}/scripts")
+    import area_config
+    return importlib.reload(area_config).load(root)
 
 
-_ROOT = _project_root()
+AREA = _load_area()
 
-ROOT = f"{_ROOT}"
-OUT = f"{ROOT}/outputs/webapp/tiles"
-LAZ = [f"{ROOT}/PNOA_2024_BAL_525-4372_H31_NPC03.laz", f"{ROOT}/PNOA_2024_BAL_525-4373_H31_NPC03.laz"]
-LID_B = (525000, 4371000, 526000, 4373000)
+OUT = AREA.path("webapp", "tiles")
+LAZ = AREA.laz_files()
+LID_B = AREA.lidar_bounds   # extinderea dalelor LiDAR ale zonei (EPSG:25831)
 TILE, TEX, UNIT, BUF, VOX0 = 50, 200, 0.02, 3.0, 1.0
 R_MIN, R_MAX, R_PAD = 45.0, 190.0, 16.0          # macheta: raza minima / maxima / margine in jurul scenei
 DEEP = 18.0
@@ -64,7 +68,7 @@ if os.path.isdir(OUT):
 os.makedirs(OUT)
 
 # ------------------------------------------------------------------ puncte LiDAR curatate
-dtm_ds = rasterio.open(f"{ROOT}/outputs/lidar/dtm_1m.tif")
+dtm_ds = rasterio.open(AREA.path("lidar", "dtm_1m.tif"))
 DTM = dtm_ds.read(1)
 xs, ys, zs, cs, cl = [], [], [], [], []
 for f in LAZ:
@@ -93,7 +97,7 @@ def window(x0, x1, y0, y1):
 
 
 # ------------------------------------------------------------------ punctele de saritura si machetele
-gp = f"{ROOT}/outputs/spots/cliff_spots.gpkg"
+gp = AREA.path("spots", "cliff_spots.gpkg")
 spots_l = gpd.read_file(gp, layer="spots")
 jumps_l = gpd.read_file(gp, layer="jumps")
 swim_l = gpd.read_file(gp, layer="swim").set_index("spot_fid")
@@ -150,7 +154,7 @@ dsm = np.full(NY * NX, -np.inf, "float32")
 np.maximum.at(dsm, row * NX + col, Z.astype("float32"))
 dsm = dsm.reshape(NY, NX)
 has = np.isfinite(dsm)
-sea = warp(f"{ROOT}/outputs/lidar/sea_mask_1m.tif", Resampling.nearest, "uint8", 255) == 1
+sea = warp(AREA.path("lidar", "sea_mask_1m.tif"), Resampling.nearest, "uint8", 255) == 1
 isl = has & sea                                  # "insule" mici si joase in mare (stropi, barci) -> mare
 lab, nl = ndimage.label(isl, structure=np.ones((3, 3)))
 if nl:
@@ -159,12 +163,12 @@ if nl:
     zmax = ndimage.maximum(np.where(isl, dsm, -1e9), lab, ids)
     has &= ~np.isin(lab, ids[(sz < 4.0) | (zmax < 0.8)])
 land = has | ~sea
-dtm_v = warp(f"{ROOT}/outputs/lidar/dtm_1m.tif", Resampling.bilinear)
+dtm_v = warp(AREA.path("lidar", "dtm_1m.tif"), Resampling.bilinear)
 surf = np.where(has, dsm, np.where(np.isfinite(dtm_v) & (dtm_v > -1000), dtm_v, 0.3))
 surf = np.where(has, surf, ndimage.uniform_filter(surf, 3))
 med = ndimage.median_filter(surf, 3)
 surf = np.where(surf - med > 2.5, med, surf)     # varfuri izolate
-d = warp(f"{ROOT}/outputs/water/sdb_cal_safe.tif", Resampling.bilinear)
+d = warp(AREA.path("water", "sdb_cal_safe.tif"), Resampling.bilinear)
 d[d < -1000] = np.nan
 valid = np.isfinite(d)
 dist, (ri, ci) = ndimage.distance_transform_edt(~valid, return_indices=True)
@@ -174,7 +178,7 @@ ZZ = np.where(land, surf, -d).astype("float32")
 print("cote: gata", flush=True)
 
 # ------------------------------------------------------------------ dalele
-ortho = rasterio.open(f"{ROOT}/outputs/ortho/pnoa_ortho_25cm.tif")
+ortho = rasterio.open(AREA.path("ortho", "pnoa_ortho_25cm.tif"))
 
 
 def surfels(P, k=10):

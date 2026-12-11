@@ -30,3 +30,6 @@ qgis_mcp_plugin-*.zip
 catalonia_top_spots.geojson
 release/
 lidar_tiles_local.txt
+
+# --- runner headless: pachetele instalate pentru Flatpak QGIS (vezi tools/flatpak-pylib.txt)
+tools/pylib-flatpak/

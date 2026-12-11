@@ -19,24 +19,28 @@ import numpy as np
 from osgeo import ogr, osr
 
 
-def _project_root():
-    """Folderul proiectului: variabila DIVESPOT_ROOT, folderul proiectului QGIS deschis sau parintele lui scripts/."""
+def _load_area():
+    """Zona de lucru (DIVESPOT_AREA, implicit east_coast) din gis/areas.json; vezi scripts/area_config.py."""
+    import importlib
     import os as _os
     import sys as _sys
-    if _os.environ.get("DIVESPOT_ROOT"):
-        return _os.environ["DIVESPOT_ROOT"].replace("\\", "/")
-    if "qgis.core" in _sys.modules:
+    root = _os.environ.get("DIVESPOT_ROOT", "")
+    if not root and "qgis.core" in _sys.modules:
         from qgis.core import QgsProject
         home = QgsProject.instance().homePath()
-        if home and _os.path.isdir(_os.path.join(home, "scripts")):
-            return home
-    return _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))).replace("\\", "/")
+        root = home if home and _os.path.isdir(_os.path.join(home, "scripts")) else ""
+    if not root:
+        root = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+    root = root.replace("\\", "/")
+    if f"{root}/scripts" not in _sys.path:
+        _sys.path.insert(0, f"{root}/scripts")
+    import area_config
+    return importlib.reload(area_config).load(root)
 
 
-_ROOT = _project_root()
+AREA = _load_area()
 
-ROOT = f"{_ROOT}"
-RAW = f"{ROOT}/outputs/osm/access_raw.json"
+RAW = AREA.path("osm", "access_raw.json")
 els = json.load(open(RAW, encoding="utf-8"))["elements"]
 
 wgs = osr.SpatialReference(); wgs.ImportFromEPSG(4326)
@@ -112,7 +116,7 @@ def seg_dist(px, py, pts):
 
 
 # ---- salveaza retelele ca GeoPackage (pentru harta)
-gp = f"{ROOT}/outputs/osm/osm_access.gpkg"
+gp = AREA.path("osm", "osm_access.gpkg")
 drv = ogr.GetDriverByName("GPKG")
 if os.path.exists(gp):
     drv.DeleteDataSource(gp)
@@ -138,7 +142,7 @@ ods = None
 # ---- campuri pe puncte
 NEW = [("dist_path_m", ogr.OFTReal), ("dist_road_m", ogr.OFTReal), ("dist_parking_m", ogr.OFTReal),
        ("walk_from_parking_m", ogr.OFTReal), ("off_trail_m", ogr.OFTReal), ("access_txt", ogr.OFTString)]
-ds = ogr.Open(f"{ROOT}/outputs/spots/cliff_spots.gpkg", 1)
+ds = ogr.Open(AREA.path("spots", "cliff_spots.gpkg"), 1)
 walk_ways = [w for w in ways if w[0] == "walk"]
 road_ways = [w for w in ways if w[0] == "road"]
 reach = np.array([int(i) in dist for i in NID])

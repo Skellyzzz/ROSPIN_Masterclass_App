@@ -7,7 +7,7 @@ Benzi SuperDove: 1 coastal blue 443, 2 blue 490, 3 green I 531, 4 green 565,
 5 yellow 610, 6 red 665, 7 red edge 705, 8 NIR 865 nm. SR scalat x10000.
 
 Produse (grila Planet 3 m, EPSG:32631), pentru fiecare data si compozit:
-  water_mask      1 = apa (din scena 30 aug 2026, 100% senin), folosita pentru toate datele
+  water_mask      1 = apa (din data de referinta a zonei; east_coast: 30 aug 2026, 100% senin), folosita pentru toate datele
   dist_shore_m    distanta de la tarm (m)
   turbidity_FNU   Nechad et al. 2009 / 2010, banda rosie 665 nm, dupa deglint
   chl_mg_m3       OC3 (raport albastru/verde, coeficienti OC3M); valid doar in apa optic adanca
@@ -26,24 +26,30 @@ import numpy as np
 from osgeo import gdal, osr
 
 
-def _project_root():
-    """Folderul proiectului: variabila DIVESPOT_ROOT, folderul proiectului QGIS deschis sau parintele lui scripts/."""
+def _load_area():
+    """Zona de lucru (DIVESPOT_AREA, implicit east_coast) din gis/areas.json; vezi scripts/area_config.py."""
+    import importlib
     import os as _os
     import sys as _sys
-    if _os.environ.get("DIVESPOT_ROOT"):
-        return _os.environ["DIVESPOT_ROOT"].replace("\\", "/")
-    if "qgis.core" in _sys.modules:
+    root = _os.environ.get("DIVESPOT_ROOT", "")
+    if not root and "qgis.core" in _sys.modules:
         from qgis.core import QgsProject
         home = QgsProject.instance().homePath()
-        if home and _os.path.isdir(_os.path.join(home, "scripts")):
-            return home
-    return _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))).replace("\\", "/")
+        root = home if home and _os.path.isdir(_os.path.join(home, "scripts")) else ""
+    if not root:
+        root = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+    root = root.replace("\\", "/")
+    if f"{root}/scripts" not in _sys.path:
+        _sys.path.insert(0, f"{root}/scripts")
+    import area_config
+    return importlib.reload(area_config).load(root)
 
 
-_ROOT = _project_root()
+AREA = _load_area()
 
-PS = f"{_ROOT}/Mallorca_Coast_psscene_analytic_8b_sr_udm2/PSScene"
-OUT = f"{_ROOT}/outputs/water"
+AREA.require_planet()
+PS = AREA.planet_dir
+OUT = AREA.path("water")
 os.makedirs(OUT, exist_ok=True)
 NODATA = -9999.0
 
@@ -88,13 +94,9 @@ def distance_to_land(water, gt, wkt):
 
 
 # ---------------------------------------------------------------- date / scene
-DATES = {
-    # comenzile Planet din aug 2024 / 2025 / 2026: o singura scena pe data, cea care acopera toata
-    # grila comenzii (load_date() cere aceeasi grila pentru toate scenele unei date)
-    "20240828": ["20240828_100039_35_24c8"],
-    "20250831": ["20250831_110155_65_2522"],   # trecerea 2522 (11:01), acopera toata zona
-    "20260830": ["20260830_103523_02_2571"],
-}
+# scenele pe date din areas.json -> planet.dates (east_coast: o singura scena pe data, cea care acopera
+# toata grila comenzii; load_date() cere inca aceeasi grila pentru toate scenele unei date)
+DATES = AREA.dates
 
 
 def load_date(ids):
@@ -108,7 +110,7 @@ def load_date(ids):
 
 
 # ---------------------------------------------------------------- water mask
-ref, ref_clear, GT, WKT = load_date(DATES["20260830"])   # data de referinta: cea mai senina, fara sclipire
+ref, ref_clear, GT, WKT = load_date(DATES[AREA.reference_date])   # data de referinta (areas.json): cea mai senina, fara sclipire
 # In apa adanca SR are NIR ~0.012 > verde ~0.011, deci NDWI nu e fiabil aici.
 # Apa = NIR mic si albastru-coastal peste NIR; apoi pastram doar componenta conexa a marii
 # (elimina umbrele de faleza de pe uscat) si umplem gaurile mici (barci, spuma).

@@ -25,26 +25,30 @@ import numpy as np
 from osgeo import gdal, ogr, osr
 
 
-def _project_root():
-    """Folderul proiectului: variabila DIVESPOT_ROOT, folderul proiectului QGIS deschis sau parintele lui scripts/."""
+def _load_area():
+    """Zona de lucru (DIVESPOT_AREA, implicit east_coast) din gis/areas.json; vezi scripts/area_config.py."""
+    import importlib
     import os as _os
     import sys as _sys
-    if _os.environ.get("DIVESPOT_ROOT"):
-        return _os.environ["DIVESPOT_ROOT"].replace("\\", "/")
-    if "qgis.core" in _sys.modules:
+    root = _os.environ.get("DIVESPOT_ROOT", "")
+    if not root and "qgis.core" in _sys.modules:
         from qgis.core import QgsProject
         home = QgsProject.instance().homePath()
-        if home and _os.path.isdir(_os.path.join(home, "scripts")):
-            return home
-    return _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))).replace("\\", "/")
+        root = home if home and _os.path.isdir(_os.path.join(home, "scripts")) else ""
+    if not root:
+        root = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+    root = root.replace("\\", "/")
+    if f"{root}/scripts" not in _sys.path:
+        _sys.path.insert(0, f"{root}/scripts")
+    import area_config
+    return importlib.reload(area_config).load(root)
 
 
-_ROOT = _project_root()
+AREA = _load_area()
 
-ROOT = f"{_ROOT}"
-OUTW = f"{ROOT}/outputs/waves"
+OUTW = AREA.path("waves")
 os.makedirs(OUTW, exist_ok=True)
-LAT, LON = 39.497, 3.335        # larg, la est de zona de studiu
+LAT, LON = AREA.wave_point["lat"], AREA.wave_point["lon"]   # in larg (areas.json -> wave_point)
 HIST = f"{OUTW}/wave_history_2016_2025.csv"
 VARS = "wave_height,wave_direction,wave_period,swell_wave_height,swell_wave_direction"
 
@@ -104,7 +108,7 @@ for a in range(0, 360, 45):
 json.dump(rose, open(f"{OUTW}/wave_rose.json", "w"), indent=1)
 
 # ------------------------------------------------------------- 2. sector deschis spre mare
-wm_ds = gdal.Open(f"{ROOT}/outputs/water/water_mask.tif")
+wm_ds = gdal.Open(AREA.path("water", "water_mask.tif"))
 WGT = wm_ds.GetGeoTransform()
 WM = wm_ds.ReadAsArray() == 1
 src = osr.SpatialReference(); src.ImportFromEPSG(25831)
@@ -136,7 +140,7 @@ def open_dirs(x, y, length=1500, step=6):
 AZ = np.arange(0, 360, 5)
 
 # ------------------------------------------------------------- 3. statistici pe punct
-gpkg = f"{ROOT}/outputs/spots/cliff_spots.gpkg"
+gpkg = AREA.path("spots", "cliff_spots.gpkg")
 ds = ogr.Open(gpkg, 1)
 NEW = [("facing_deg", ogr.OFTReal), ("open_sector", ogr.OFTString), ("open_deg", ogr.OFTReal),
        ("waves_gt05_pct", ogr.OFTReal), ("waves_gt1_pct", ogr.OFTReal),
