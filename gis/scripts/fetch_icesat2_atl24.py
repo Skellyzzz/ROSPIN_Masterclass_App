@@ -41,6 +41,15 @@ os.makedirs(OUT, exist_ok=True)
 AOI = [{"lon": lon, "lat": lat} for lon, lat in AREA.icesat2_polygon + AREA.icesat2_polygon[:1]]
 
 sliderule.init(verbose=True)
+# Serverul public cere acum autentificare ("Invalid or missing authorization"), dar clientul 5.x se autentifica
+# singur doar la clusterele private: daca verificarea de mai sus a esuat, ne autentificam cu tokenul GitHub din
+# mediu (SLIDERULE_GITHUB_TOKEN, citit de client; nu se afiseaza si nu se scrie nicaieri) si verificam din nou.
+if os.environ.get("SLIDERULE_GITHUB_TOKEN"):
+    print("autentificare SlideRule cu SLIDERULE_GITHUB_TOKEN ...", flush=True)
+    import importlib
+    importlib.import_module("sliderule.sliderule").slideruleSession.authenticate()   # sesiunea globala reala
+    if not sliderule.check_version():
+        sys.exit("SlideRule: verificarea versiunii esueaza si dupa autentificare (token expirat?)")
 parms = {"atl24": {"class_ph": ["bathymetry", "sea_surface"]}} if "--with-surface" in sys.argv else {}
 gdf = sliderule.run("atl24x", parms, aoi=AOI)
 print("fotoni:", len(gdf))

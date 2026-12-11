@@ -68,7 +68,13 @@ def code(tipus, tipus2=""):
     return 9
 
 
-src = json.load(open(f"{SB}/ideib_layer4.geojson", encoding="utf-8", errors="replace"))
+# stratul 4 descarcat o data acopera toata Mallorca: o zona fara copie proprie o foloseste pe cea din outputs/seabed/
+_ideib = f"{SB}/ideib_layer4.geojson"
+if not os.path.exists(_ideib):
+    _ideib = f"{AREA.root}/outputs/seabed/ideib_layer4.geojson"
+    print(f"harta IDEIB: copia comuna {_ideib}")
+os.makedirs(SB, exist_ok=True)
+src = json.load(open(_ideib, encoding="utf-8", errors="replace"))
 srs = osr.SpatialReference()
 srs.ImportFromEPSG(25831)
 mem = ogr.GetDriverByName("Memory").CreateDataSource("m")

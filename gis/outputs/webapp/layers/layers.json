@@ -52,6 +52,20 @@
               3.394075
             ]
           ]
+        },
+        {
+          "area": "porto_cristo",
+          "url": "layers/porto_cristo/estimated_depth.png",
+          "bounds": [
+            [
+              39.506309,
+              3.282942
+            ],
+            [
+              39.577005,
+              3.394075
+            ]
+          ]
         }
       ]
     },
@@ -102,6 +116,20 @@
             ],
             [
               39.506309,
+              3.394075
+            ]
+          ]
+        },
+        {
+          "area": "porto_cristo",
+          "url": "layers/porto_cristo/turbidity.png",
+          "bounds": [
+            [
+              39.506309,
+              3.282942
+            ],
+            [
+              39.577005,
               3.394075
             ]
           ]
@@ -156,6 +184,20 @@
             [
               39.506304,
               3.322878
+            ]
+          ]
+        },
+        {
+          "area": "porto_cristo",
+          "url": "layers/porto_cristo/foam_frequency.png",
+          "bounds": [
+            [
+              39.506263,
+              3.281778
+            ],
+            [
+              39.578837,
+              3.396341
             ]
           ]
         }
@@ -218,6 +260,20 @@
               3.302422
             ]
           ]
+        },
+        {
+          "area": "porto_cristo",
+          "url": "layers/porto_cristo/seabed_type.png",
+          "bounds": [
+            [
+              39.506299,
+              3.290794
+            ],
+            [
+              39.560326,
+              3.384145
+            ]
+          ]
         }
       ]
     },
@@ -268,6 +324,20 @@
             ],
             [
               39.506273,
+              3.394145
+            ]
+          ]
+        },
+        {
+          "area": "porto_cristo",
+          "url": "layers/porto_cristo/wave_exposure.png",
+          "bounds": [
+            [
+              39.506273,
+              3.282942
+            ],
+            [
+              39.577005,
               3.394145
             ]
           ]
@@ -322,6 +392,20 @@
             [
               39.506304,
               3.322878
+            ]
+          ]
+        },
+        {
+          "area": "porto_cristo",
+          "url": "layers/porto_cristo/sentinel2.png",
+          "bounds": [
+            [
+              39.506263,
+              3.281778
+            ],
+            [
+              39.578837,
+              3.396341
             ]
           ]
         }

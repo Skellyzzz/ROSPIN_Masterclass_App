@@ -58,6 +58,9 @@ GT = (X0, 1.0, 0.0, Y1, 0.0, -1.0)
 # triunghiurile TIN mai lungi de 25 m raman goale (peste apa fara puncte ar inventa teren); 25 m reproduce
 # exact golurile DTM-ului din arhiva (facut manual in QGIS)
 TIN_MAX_EDGE_M = 25.0
+TIN_PIECE, TIN_PIECE_M = 1000, 60          # zone cu mai multe blocuri: DTM-ul TIN pe bucati (memorie)
+_srs = __import__("osgeo.osr", fromlist=["osr"]).SpatialReference(); _srs.ImportFromEPSG(25831)
+WKT_25831 = _srs.ExportToWkt()
 RASTERS = {   # nume: (algoritm, filtru, tip)
     "ground_z_bin": ("pdal:exportraster", "Classification = 2", gdal.GDT_Float32),
     "water_z_bin": ("pdal:exportraster", "Classification = 9", gdal.GDT_Float32),
@@ -93,35 +96,65 @@ else:
     vpc = processing.run("pdal:virtualpointcloud", {"LAYERS": laz, "BOUNDARY": False, "STATISTICS": False,
                                                     "OVERVIEW": False, "OUTPUT": f"{LID}/_tiles.vpc"})["OUTPUT"]
     extent = f"{X0},{X1},{Y0},{Y1} [EPSG:25831]"
-    for name, (alg, expr, dtype) in RASTERS.items():
+    def pdal_raster(name, alg, expr, dtype, b, src=None):
+        """Rasterul PDAL pe extinderea b = (x0, y0, x1, y1), ca matrice pe grila de 1 m a lui b."""
         raw = f"{LID}/_{name}_raw.tif"
         # fara ORIGIN_X/Y: pdal_wrench pica daca extinderea nu e un numar intreg de dale de 1000 m; grila iese
         # aliniata la extindere (metri intregi), apoi e copiata exact pe grila blocului
-        p = {"INPUT": vpc, "RESOLUTION": 1, "TILE_SIZE": 1000, "FILTER_EXPRESSION": expr, "FILTER_EXTENT": extent,
-             "OUTPUT": raw}
+        p = {"INPUT": src or vpc, "RESOLUTION": 1, "TILE_SIZE": 1000, "FILTER_EXPRESSION": expr,
+             "FILTER_EXTENT": f"{b[0]},{b[2]},{b[1]},{b[3]} [EPSG:25831]", "OUTPUT": raw}
         if alg == "pdal:exportraster":
             p["ATTRIBUTE"] = "Z"
         else:
             p["MAX_EDGE_LENGTH"] = TIN_MAX_EDGE_M
         processing.run(alg, p)
-        # exact pe grila blocului (grilele PDAL sunt aliniate la metri intregi -> copiere fara reesantionare)
         rgt = gdal.Open(raw).GetGeoTransform()
-        off = max(abs((rgt[0] - X0) - round(rgt[0] - X0)), abs((rgt[3] - Y1) - round(rgt[3] - Y1)))
+        off = max(abs((rgt[0] - b[0]) - round(rgt[0] - b[0])), abs((rgt[3] - b[3]) - round(rgt[3] - b[3])))
         if off > 0.01:
             print(f"  atentie: grila PDAL pentru {name} e decalata cu {off:.2f} m fata de metrii intregi")
-        ds = gdal.Warp("", raw, format="MEM", outputBounds=(X0, Y0, X1, Y1), xRes=1, yRes=1, resampleAlg="near",
+        ds = gdal.Warp("", raw, format="MEM", outputBounds=b, xRes=1, yRes=1, resampleAlg="near",
                        dstNodata=NODATA, outputType=dtype)
-        a = ds.GetRasterBand(1).ReadAsArray()
+        arr = ds.GetRasterBand(1).ReadAsArray()
         ds = None
+        os.remove(raw)
+        return arr
+
+    tile_boxes = [AREA.tile_box(t) for t in AREA.block_tiles()]
+    for name, (alg, expr, dtype) in RASTERS.items():
+        if alg == "pdal:exportrastertin" and AREA.n_blocks > 1:
+            # TIN pe bucati de ~1 km (+TIN_PIECE_M), fiecare din propriul fisier de puncte, apoi nucleele
+            # lipite: pe tot blocul pdal_wrench depaseste memoria (~9.5 GB pe 6 dale porto_cristo). Marginea > TIN_MAX_EDGE_M: triunghiurile din nucleu
+            # vad aceleasi puncte ca intr-o singura triangulare.
+            a = np.full((NY, NX), NODATA, "float64")
+            for py in range(int(Y0), int(Y1), TIN_PIECE):
+                for px in range(int(X0), int(X1), TIN_PIECE):
+                    core = (px, py, min(px + TIN_PIECE, int(X1)), min(py + TIN_PIECE, int(Y1)))
+                    ext = (max(core[0] - TIN_PIECE_M, int(X0)), max(core[1] - TIN_PIECE_M, int(Y0)),
+                           min(core[2] + TIN_PIECE_M, int(X1)), min(core[3] + TIN_PIECE_M, int(Y1)))
+                    if not any(t[0] < ext[2] and ext[0] < t[2] and t[1] < ext[3] and ext[1] < t[3] for t in tile_boxes):
+                        continue                         # fara LiDAR in bucata
+                    # punctele bucatii intr-un fisier mic: exportrastertin triunghiuleaza toate punctele
+                    # sursei, nu doar extinderea (pe 6 dale ~9.5 GB)
+                    crop = processing.run("pdal:filter", {
+                        "INPUT": vpc, "FILTER_EXPRESSION": expr,
+                        "FILTER_EXTENT": f"{ext[0]},{ext[2]},{ext[1]},{ext[3]} [EPSG:25831]",
+                        "OUTPUT": f"{LID}/_piece.laz"})["OUTPUT"]
+                    piece = pdal_raster(name, alg, expr, dtype, ext, crop)
+                    os.remove(crop)
+                    r0, c0 = ext[3] - core[3], core[0] - ext[0]
+                    a[int(Y1) - core[3]:int(Y1) - core[1], core[0] - int(X0):core[2] - int(X0)] = \
+                        piece[r0:r0 + core[3] - core[1], c0:c0 + core[2] - core[0]]
+                    del piece
+        else:
+            a = pdal_raster(name, alg, expr, dtype, (X0, Y0, X1, Y1))
         a[~FP] = NODATA                                  # in afara dalelor zonei: fara date
         out = gdal.GetDriverByName("GTiff").Create(f"{LID}/{name}.tif", NX, NY, 1, dtype, ["COMPRESS=DEFLATE"])
         out.SetGeoTransform(GT)
-        out.SetProjection(gdal.Open(raw).GetProjection())
+        out.SetProjection(WKT_25831)
         b = out.GetRasterBand(1)
         b.SetNoDataValue(NODATA)
         b.WriteArray(a)
         out = None
-        os.remove(raw)
         print(f"{name}: {np.count_nonzero(a != NODATA):,} celule cu date ({time.time() - t0:.0f} s)", flush=True)
     os.remove(vpc)
 

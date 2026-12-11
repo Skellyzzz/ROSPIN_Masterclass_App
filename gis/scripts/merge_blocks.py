@@ -11,6 +11,7 @@ Pentru celelalte:
   spots/summary.json      refacut pe zona (+ numarul de puncte pe bloc)
   lidar/sea_mask_1m.tif   masca marii pe toata zona (nucleele blocurilor)
   lidar/dtm_1m.vrt, ortho/pnoa_ortho_25cm.vrt   mozaicuri ale nucleelor (pentru export_tiles.py)
+  seabed/seabed_type_1m.vrt                     mozaic al nucleelor (pentru export_layers.py)
 """
 import json
 import os
@@ -145,6 +146,7 @@ else:
     merge_spots()
     mosaic("lidar", "dtm_1m", -9999)
     mosaic("ortho", "pnoa_ortho_25cm", None)
+    mosaic("seabed", "seabed_type_1m", 0)
     sm = mosaic("lidar", "sea_mask_1m", 255)
     if sm:   # masca marii ca GeoTIFF (folosita la razele de val: areas.json -> edges)
         gdal.Translate(AREA.path("lidar", "sea_mask_1m.tif"), sm, creationOptions=["COMPRESS=DEFLATE", "TILED=YES"])

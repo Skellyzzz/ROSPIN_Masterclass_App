@@ -296,7 +296,7 @@ def main():
         {
             "id": "seabed_type",
             "name": "Seabed Habitat Type",
-            "source": f"{OUT_ROOT}/seabed/seabed_type_1m.tif",
+            "source": AREA.raster("seabed", "seabed_type_1m.tif"),
             "kind": "categorical",
             "classes": SEABED_CLASSES,
             "resampling": gdal.GRA_NearestNeighbour,

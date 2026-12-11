@@ -2,10 +2,11 @@
   const entries = {
     difficulty_txt: [ ["Extrem", "Extreme"], ["Expert", "Expert"], ["Avansat", "Advanced"], ["Intermediar", "Intermediate"], ["Incepator", "Beginner"] ],
     safety_txt: [ ["Nesigur", "Unsafe"], ["Atentie - verifica", "Caution - check"], ["Promitator", "Promising"] ],
-    bottom_txt: [ ["fund de nisip luminos (putin adanc)", "bright sandy bottom (shallow)"], ["fund vizibil", "bottom visible"], ["necunoscut", "unknown"] ],
-    seabed_txt: [ ["nisip", "sand"], ["stanca cu alge", "rock with algae"], ["stanca cu alge + Posidonia", "rock with algae + Posidonia"], ["nisip + Posidonia", "sand + Posidonia"] ],
+    bottom_txt: [ ["fund de nisip luminos (putin adanc)", "bright sandy bottom (shallow)"], ["fund vizibil", "bottom visible"], ["necunoscut", "unknown"], ["optic adanc (fundul nu se vede)", "optically deep (bottom not visible)"], ["fund intunecat vizibil (stanca/Posidonia)", "dark bottom visible (rock/Posidonia)"] ],
+    seabed_txt: [ ["nisip", "sand"], ["stanca cu alge", "rock with algae"], ["stanca cu alge + Posidonia", "rock with algae + Posidonia"], ["nisip + Posidonia", "sand + Posidonia"], ["Posidonia", "Posidonia"], ["Cymodocea pe nisip", "Cymodocea on sand"], ["alt tip", "other type"], ["necartografiat", "not mapped"] ],
     exit_type: [ ["stanca joasa", "low rock"], ["mal jos, aproape plat (plaja / platforma)", "low, nearly flat shore (beach / platform)"], ["nicio iesire gasita in zona LiDAR", "no exit found in the LiDAR area"] ],
     issues: [
+      ["fund stancos/intunecat vizibil (adancime nemasurabila din satelit)", "rocky/dark bottom visible (depth cannot be measured from satellite)"],
       ["stanci emerse in zona de intrare (# m2)", "exposed rocks in the entry area (# m2)"],
       ["adancime (conservator) ~# m < # m necesari", "depth (conservative) ~# m < # m required"],
       ["iesirea din apa e la ~# m de inot", "water exit is ~# m away by swimming"],

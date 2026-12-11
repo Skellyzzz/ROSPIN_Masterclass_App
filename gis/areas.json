@@ -26,6 +26,7 @@
       "layer_clip": {"north": 39.5063},
       "depth": {"dates": "all", "models": "auto", "combine": "min"},
       "edges": {"planet_nodata": "lidar"},
+      "id_offset": 0,
       "_notes": {
         "lidar": "lidar_rasters: release = the four LiDAR rasters come from the GitHub Release (made by hand with QGIS PDAL), pdal = built by scripts/lidar_rasters.py; lidar_blocks: tiles processed together (one block = today's single run); block_margin_m: extra LiDAR around each block so spots near its edge see their surroundings",
         "planet": "frames per date, in priority order: load_date() mosaics them on the common 3 m grid of all the area's frames, the first frame wins where several are clear; east_coast uses one full-grid frame per date",
@@ -33,6 +34,43 @@
         "depth": "Planet dates used for depth, model per date (auto = lowest error in 0-10 m vs ICESat-2, or stumpf / stumpf2 / lyzenga) and how dates are combined (min = shallowest, median); see README -> Areas",
         "edges": "where Planet has no clear data: land = counts as land (Task A behaviour), lidar = the LiDAR sea mask decides, else the nearest clear Planet pixel (sea beyond the order strip, land inland)",
         "layer_clip": "web map layers stop at the LiDAR edge N 4373000 (EPSG:25831), which is 39.50626 N at E 525000; rounded up so the seabed layer keeps its last row"
+      }
+    },
+    "porto_cristo": {
+      "name": "Porto Cristo",
+      "output_dir": "outputs/areas/porto_cristo",
+      "bbox_ll": [3.288, 39.493, 3.390, 39.574],
+      "lidar_tiles": ["525-4374", "525-4375", "526-4374", "526-4375", "527-4375", "527-4376", "528-4376", "528-4377",
+                      "529-4377", "528-4378", "529-4378", "530-4378", "530-4379", "531-4378", "531-4379", "532-4379"],
+      "lidar_rasters": "pdal",
+      "lidar_blocks": [["525-4374", "525-4375", "526-4374", "526-4375"],
+                       ["527-4375", "527-4376", "528-4376"],
+                       ["528-4377", "529-4377", "528-4378", "529-4378"],
+                       ["530-4378", "530-4379", "531-4378", "531-4379"],
+                       ["532-4379"]],
+      "block_margin_m": 300,
+      "planet": {
+        "folder": "Mallorca_Coast_psscene_analytic_8b_sr_udm2/PSScene",
+        "dates": {
+          "20240828": ["20240828_100039_35_24c8"],
+          "20250831": ["20250831_110153_30_2522", "20250831_110155_65_2522"],
+          "20260830": ["20260830_103523_02_2571"]
+        },
+        "reference_date": "20260830"
+      },
+      "icesat2_polygon": [[3.283, 39.488], [3.395, 39.488], [3.395, 39.579], [3.283, 39.579]],
+      "ortho_margin_m": 20,
+      "s2_grid_32631": [524231.0, 4371022.0, 534041.0, 4381052.0],
+      "wave_point": {"lat": 39.54, "lon": 3.355},
+      "layer_clip": {"south": 39.5063},
+      "depth": {"dates": "all", "models": "auto", "combine": "min"},
+      "edges": {"planet_nodata": "lidar"},
+      "id_offset": 100000,
+      "_notes": {
+        "lidar_blocks": "5 blocks of at most 2 x 2 km along the coast; 300 m margin (tested on east_coast, step 3)",
+        "layer_clip": "layers start where east_coast's stop (LiDAR edge N 4373000, 39.5063 N)",
+        "wave_point": "1-2 km off Porto Cristo; Open-Meteo answers with its grid cell at 39.5417, 3.4583",
+        "s2_grid_32631": "bbox + 500 m, on the same 10 m lattice as east_coast"
       }
     }
   }

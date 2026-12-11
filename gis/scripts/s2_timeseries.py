@@ -183,6 +183,9 @@ prof = {"driver": "GTiff", "width": W, "height": H, "count": 1, "crs": "EPSG:326
         "transform": DST_T, "dtype": "float32", "nodata": -9999.0, "compress": "deflate"}
 
 
+ROWS = 128
+
+
 def save(name, arr):
     with rasterio.open(f"{OUT}/{name}.tif", "w", **prof) as d:
         d.write(np.where(np.isfinite(arr), arr, -9999.0).astype("float32"), 1)
@@ -192,15 +195,25 @@ for sname, mm in seasons.items():
     ds_ = [d for d in results if months[d] in mm]
     if not ds_:
         continue
-    T = np.stack([results[d][0] for d in ds_])
-    F = np.stack([results[d][1] for d in ds_]).astype("float32")
-    V = np.stack([results[d][2] for d in ds_]).astype("float32")
-    with np.errstate(all="ignore"):
-        save(f"s2_turb_median_{sname}", np.nanmedian(T, 0))
-        save(f"s2_turb_p90_{sname}", np.nanpercentile(T, 90, 0))
-        n = V.sum(0)
-        save(f"s2_foam_freq_{sname}", np.where(n > 0, F.sum(0) / np.maximum(n, 1), np.nan))
-        save(f"s2_nobs_{sname}", np.where(WATER, n, np.nan))
+    # pe fasii de randuri: statisticile sunt pe pixel, deci identice; tot sezonul odata nu incape in memorie
+    # pe grilele mari (porto_cristo ~1 M celule x 340 scene)
+    med, p90, foam, nobs = (np.full((H, W), np.nan) for _ in range(4))
+    for r0 in range(0, H, ROWS):
+        rs = slice(r0, min(r0 + ROWS, H))
+        T = np.stack([results[d][0][rs] for d in ds_])
+        F = np.stack([results[d][1][rs] for d in ds_]).astype("float32")
+        V = np.stack([results[d][2][rs] for d in ds_]).astype("float32")
+        with np.errstate(all="ignore"):
+            med[rs] = np.nanmedian(T, 0)
+            p90[rs] = np.nanpercentile(T, 90, 0)
+            n = V.sum(0)
+            foam[rs] = np.where(n > 0, F.sum(0) / np.maximum(n, 1), np.nan)
+            nobs[rs] = np.where(WATER[rs], n, np.nan)
+        del T, F, V
+    save(f"s2_turb_median_{sname}", med)
+    save(f"s2_turb_p90_{sname}", p90)
+    save(f"s2_foam_freq_{sname}", foam)
+    save(f"s2_nobs_{sname}", nobs)
 
 # climatologie lunara in fasia de coasta (<= 150 m de uscat)
 coast = WATER & (DIST <= int(150 / RES))

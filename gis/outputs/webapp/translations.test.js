@@ -4,7 +4,7 @@ require("./spots.js");
 require("./translations.js");
 const translate = window.translateSpotText;
 const fields = ["safety_txt", "difficulty_txt", "issues", "bottom_txt", "seabed_txt", "exit_type", "exposure_txt", "access_txt"];
-const unchanged = new Set(["Expert", "-"]);
+const unchanged = new Set(["Expert", "-", "Posidonia"]);
 const before = JSON.stringify(window.SPOTS);
 for (const { properties: p } of window.SPOTS.features) {
   for (const field of fields) {

@@ -92,6 +92,10 @@ each block's spots inside its own tiles (no duplicates), renumbers them and buil
 orthophoto). A swim route whose exit only counts because it touches the edge of the analysed block, or a spot whose
 sea reaches the block edge without any exit, gets the warning `exit_may_be_farther`. Cells outside the area's LiDAR
 tiles are no-data (footprint), not flat ground. `east_coast` is a single block without margin and keeps `outputs/`.
+`export_tiles.py` exports areas with several blocks in 1 km pieces (each with its points and a 60 m border), so
+memory stays near 1.5 GB whatever the area's size; one-block areas are exported in one piece as before. On
+`east_coast` both ways give the same heights, textures and spot data and the same points in every tile; only the
+order of the points in the files differs.
 
 **LiDAR rasters.** `lidar_rasters = "pdal"` builds them with the QGIS PDAL algorithms; on the test strip this
 reproduces the hand-made release rasters (same 132 spots, one swim distance 1 m different). `"release"` uses the
