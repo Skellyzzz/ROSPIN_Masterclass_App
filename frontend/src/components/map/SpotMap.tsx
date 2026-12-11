@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { latLngBounds } from 'leaflet'
 import { CircleMarker, ImageOverlay, MapContainer, Popup, TileLayer, useMap } from 'react-leaflet'
 import { useTranslation } from 'react-i18next'
@@ -7,7 +7,14 @@ import 'leaflet/dist/leaflet.css'
 
 import type { SpotFeature } from '@/api/types'
 import { loadMapLayers, OVERLAY_OPACITY, safetyColors, SEABED_CODE_KEYS, type MapLayer } from '@/components/map/mapLayers'
+import { knownSpots, type KnownSpot, type KnownSpotCategory } from '@/data/knownSpots'
 import { PAGES } from '@/pages'
+
+const knownCategoryColors: Record<KnownSpotCategory, string> = {
+    jump: '#f59e0b',
+    dws: '#38bdf8',
+    unverified: '#94a3b8',
+}
 
 function MapViewport({ spots }: { spots: SpotFeature[] }) {
     const map = useMap()
@@ -89,11 +96,81 @@ function LayerLegendCard({ layer, onClose }: { layer: MapLayer; onClose: () => v
     )
 }
 
+function KnownSpotDetails({ spot, pipelineSpot }: { spot: KnownSpot; pipelineSpot?: SpotFeature }) {
+    const { t } = useTranslation()
+
+    return (
+        <div className="max-w-72 space-y-2 text-xs text-slate-900">
+            <img
+                src={spot.direct_photo_url || `/known-spots/${spot.id}.jpg`}
+                alt={spot.name}
+                referrerPolicy="no-referrer"
+                className="h-32 w-full rounded object-cover"
+                onError={(event) => { event.currentTarget.style.display = 'none' }}
+            />
+            <div>
+                <span className="inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-900">
+                    {t('map.knownSpotBadge')} · {t(`map.knownCategory.${spot.category}`)}
+                </span>
+                <h3 className="mt-1 text-sm font-bold leading-snug">{spot.name}</h3>
+            </div>
+
+            {pipelineSpot && spot.matched_pipeline_spot ? (
+                <div className="rounded border border-emerald-300 bg-emerald-50 p-2 text-emerald-950">
+                    <div className="font-semibold">
+                        {t('map.knownMatched', {
+                            id: pipelineSpot.id,
+                            distance: spot.matched_pipeline_spot.distance_m,
+                        })}
+                    </div>
+                    <div>
+                        {t(`safety.${pipelineSpot.properties.safety}`)} · {t(`difficulty.${pipelineSpot.properties.difficulty}`)} · {t('map.heightValue', { height: pipelineSpot.properties.height_m })}
+                    </div>
+                    <Link
+                        className="mt-1 inline-block font-semibold text-sky-700 underline"
+                        to={`${PAGES.spot}?id=${encodeURIComponent(pipelineSpot.id)}`}
+                    >
+                        {t('map.details')}
+                    </Link>
+                </div>
+            ) : (
+                <>
+                    {spot.estimated_height_m !== 'Unknown' && (
+                        <div><strong>{t('map.knownHeight', { height: spot.estimated_height_m })}</strong></div>
+                    )}
+                    <div className="text-slate-600">{t('map.knownOutsideStrip')}</div>
+                </>
+            )}
+
+            <p className="text-slate-700">{spot.note}</p>
+            <div>
+                <strong>{t('map.knownAccess')}:</strong> {spot.access_and_hazards}
+            </div>
+            <div className="rounded bg-amber-50 p-1.5 text-[11px] text-amber-950">
+                <strong>{t('map.knownLegal')}:</strong> {spot.legal_status}
+            </div>
+            <div className="flex flex-wrap gap-2.5 pt-0.5">
+                {spot.sources.map((src, i) => (
+                    <a key={src} href={src} target="_blank" rel="noreferrer" className="font-semibold text-sky-700 underline">
+                        {t('map.knownSources')} {i + 1}
+                    </a>
+                ))}
+                {spot.photo_page_url && (
+                    <a href={spot.photo_page_url} target="_blank" rel="noreferrer" className="font-semibold text-sky-700 underline">
+                        {t('map.knownPhoto')}
+                    </a>
+                )}
+            </div>
+        </div>
+    )
+}
+
 export default function SpotMap({ spots, allSpots }: { spots: SpotFeature[]; allSpots: SpotFeature[] }) {
     const { t } = useTranslation()
     const [basemap, setBasemap] = useState<'satellite' | 'osm'>('satellite')
     const [layers, setLayers] = useState<MapLayer[]>([])
     const [activeLayerId, setActiveLayerId] = useState('')
+    const [showKnownSpots, setShowKnownSpots] = useState(true)
 
     useEffect(() => {
         const controller = new AbortController()
@@ -103,15 +180,44 @@ export default function SpotMap({ spots, allSpots }: { spots: SpotFeature[]; all
         return () => controller.abort()
     }, [])
 
+    const matchedByPipelineId = useMemo(() => {
+        const map = new Map<number, KnownSpot>()
+        for (const ks of knownSpots) {
+            if (ks.matched_pipeline_spot) {
+                map.set(ks.matched_pipeline_spot.spot_id, ks)
+            }
+        }
+        return map
+    }, [])
+
+    // Spot-urile reale care coincid cu un spot din pipeline sunt contopite în markerul acestuia;
+    // păstrăm markere separate doar pentru cele din afara zonei procesate.
+    const standaloneKnownSpots = useMemo(() => {
+        const allSpotIds = new Set(allSpots.map((s) => s.id))
+        return knownSpots.filter(
+            (ks) => !ks.matched_pipeline_spot || !allSpotIds.has(ks.matched_pipeline_spot.spot_id)
+        )
+    }, [allSpots])
+
     const activeLayer = layers.find((layer) => layer.id === activeLayerId) ?? null
 
     return (
         <MapContainer center={[39.7, 2.9]} zoom={9} className="h-full w-full" scrollWheelZoom>
             <div
-                className="pointer-events-auto absolute right-2 top-2 z-[500] flex max-w-[calc(100%-3.5rem)] flex-wrap justify-end gap-2"
+                className="pointer-events-auto absolute right-2 top-2 z-[500] flex max-w-[calc(100%-3.5rem)] flex-wrap items-center justify-end gap-2"
                 onClick={(event) => event.stopPropagation()}
                 onMouseDown={(event) => event.stopPropagation()}
             >
+                <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded bg-white px-3 py-2 text-sm font-medium text-slate-900 shadow">
+                    <input
+                        type="checkbox"
+                        checked={showKnownSpots}
+                        onChange={(event) => setShowKnownSpots(event.target.checked)}
+                        className="h-4 w-4 accent-amber-500"
+                    />
+                    <span className="inline-block h-3 w-3 rounded-full border-2 border-slate-900 bg-amber-400" aria-hidden="true" />
+                    <span>{t('map.showKnownSpots')}</span>
+                </label>
                 {layers.length > 0 && (
                     <label data-testid="layers" className="rounded bg-white p-2 text-sm text-slate-900 shadow">
                         <span className="sr-only">{t('map.layers')}</span>
@@ -156,24 +262,73 @@ export default function SpotMap({ spots, allSpots }: { spots: SpotFeature[]; all
                 />
             ))}
             <MapViewport spots={allSpots} />
+
+            {/* Spot-urile din pipeline (cele care coincid cu un spot real sunt contopite într-un singur marker cu inel auriu) */}
             {spots.filter(({ geometry }) => {
                 const [lon, lat] = geometry.coordinates
                 return Number.isFinite(lon) && Number.isFinite(lat) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180
             }).map((spot) => {
                 const [lon, lat] = spot.geometry.coordinates
                 const { safety, difficulty, height_m } = spot.properties
-                return <CircleMarker key={spot.id} center={[lat, lon]} radius={8} pathOptions={{ color: '#fff', weight: 2, fillColor: safetyColors[safety], fillOpacity: 0.9 }}>
+                const matchedKnown = showKnownSpots ? matchedByPipelineId.get(spot.id) : undefined
+
+                return (
+                    <span key={spot.id}>
+                        {matchedKnown && (
+                            <CircleMarker
+                                center={[lat, lon]}
+                                radius={14}
+                                interactive={false}
+                                pathOptions={{ color: '#facc15', weight: 3, fillColor: '#facc15', fillOpacity: 0.25 }}
+                            />
+                        )}
+                        <CircleMarker
+                            center={[lat, lon]}
+                            radius={8}
+                            pathOptions={{
+                                color: matchedKnown ? '#facc15' : '#fff',
+                                weight: matchedKnown ? 3 : 2,
+                                fillColor: safetyColors[safety],
+                                fillOpacity: 0.92,
+                            }}
+                        >
+                            <Popup>
+                                {matchedKnown ? (
+                                    <KnownSpotDetails spot={matchedKnown} pipelineSpot={spot} />
+                                ) : (
+                                    <div className="text-slate-900">
+                                        <strong>{t('map.spot', { id: spot.id })}</strong>
+                                        <div>{t(`safety.${safety}`)}</div>
+                                        <div>{t(`difficulty.${difficulty}`)}</div>
+                                        <div>{t('map.heightValue', { height: height_m })}</div>
+                                        <Link className="inline-flex min-h-11 items-center" to={`${PAGES.spot}?id=${encodeURIComponent(spot.id)}`}>{t('map.details')}</Link>
+                                    </div>
+                                )}
+                            </Popup>
+                        </CircleMarker>
+                    </span>
+                )
+            })}
+
+            {/* Spot-urile reale din afara fâșiei procesate */}
+            {showKnownSpots && standaloneKnownSpots.map((spot) => (
+                <CircleMarker
+                    key={`known-${spot.id}`}
+                    center={[spot.lat, spot.lon]}
+                    radius={10}
+                    pathOptions={{
+                        color: '#0f172a',
+                        weight: 2.5,
+                        dashArray: spot.category === 'unverified' ? '3 3' : undefined,
+                        fillColor: knownCategoryColors[spot.category],
+                        fillOpacity: 0.95,
+                    }}
+                >
                     <Popup>
-                        <div className="text-slate-900">
-                            <strong>{t('map.spot', { id: spot.id })}</strong>
-                            <div>{t(`safety.${safety}`)}</div>
-                            <div>{t(`difficulty.${difficulty}`)}</div>
-                            <div>{t('map.heightValue', { height: height_m })}</div>
-                            <Link className="inline-flex min-h-11 items-center" to={`${PAGES.spot}?id=${encodeURIComponent(spot.id)}`}>{t('map.details')}</Link>
-                        </div>
+                        <KnownSpotDetails spot={spot} />
                     </Popup>
                 </CircleMarker>
-            })}
+            ))}
             {activeLayer && <LayerLegendCard layer={activeLayer} onClose={() => setActiveLayerId('')} />}
         </MapContainer>
     )

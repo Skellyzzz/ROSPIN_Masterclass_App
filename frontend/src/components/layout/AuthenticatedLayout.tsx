@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Heart, LayoutDashboard, LogOut, Map, Menu, Settings, UserRound, X, type LucideIcon } from 'lucide-react'
+import { BookOpen, Heart, LayoutDashboard, LogOut, Map, Menu, Settings, UserRound, X, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import Logo from '@/components/ui/Logo'
 import LanguageSwitch from '@/components/ui/LanguageSwitch'
@@ -8,12 +8,13 @@ import { useAuth } from '@/auth/AuthContext'
 import EmailBanner from '@/components/auth/EmailBanner'
 import { PAGES } from '@/pages'
 
-type NavigationItem = { label: 'nav.dashboard' | 'nav.map' | 'nav.favourites' | 'nav.preferences'; path: string; icon: LucideIcon; end?: boolean }
+type NavigationItem = { label: 'nav.dashboard' | 'nav.map' | 'nav.favourites' | 'nav.preferences' | 'nav.howItWorks'; path: string; icon: LucideIcon; end?: boolean }
 const navigation: NavigationItem[] = [
     { label: 'nav.dashboard', path: '/dashboard', icon: LayoutDashboard, end: true },
     { label: 'nav.map', path: '/map', icon: Map },
     { label: 'nav.favourites', path: PAGES.favourites, icon: Heart },
     { label: 'nav.preferences', path: PAGES.preferences, icon: Settings },
+    { label: 'nav.howItWorks', path: PAGES.howItWorks, icon: BookOpen },
 ]
 
 export default function AuthenticatedLayout() {
@@ -68,7 +69,7 @@ export default function AuthenticatedLayout() {
             <header className="flex h-16 items-center justify-between border-b border-white/10 bg-panel px-4 lg:hidden">
                 <NavLink to="/dashboard" className="flex items-center gap-2 font-display font-bold"><Logo /> DiveSpot</NavLink>
                 <div className="flex items-center gap-2"><LanguageSwitch />
-                <button ref={buttonRef} type="button" aria-label={t('nav.openMenu')} aria-expanded={open} aria-controls="authenticated-sidebar" onClick={() => setOpen(true)} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-white/10"><Menu aria-hidden="true" /></button></div>
+                    <button ref={buttonRef} type="button" aria-label={t('nav.openMenu')} aria-expanded={open} aria-controls="authenticated-sidebar" onClick={() => setOpen(true)} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-white/10"><Menu aria-hidden="true" /></button></div>
             </header>
             {open && <button type="button" aria-label={t('nav.closeBackdrop')} onClick={closeMenu} className="fixed inset-0 z-40 bg-black/70 lg:hidden" tabIndex={-1} />}
             <aside ref={drawerRef} id="authenticated-sidebar" aria-label={t('nav.account')} className={`fixed inset-y-0 left-0 z-50 flex w-[min(18rem,calc(100vw-2rem))] flex-col overflow-y-auto border-r border-white/10 bg-panel p-4 shadow-xl transition-transform lg:visible lg:w-72 lg:translate-x-0 ${open ? 'visible translate-x-0' : 'invisible -translate-x-full'}`}>

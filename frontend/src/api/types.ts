@@ -66,6 +66,7 @@ export interface SpotDetail {
         min_depth_req_m: number | null
         depth_est_m: number | null
         depth_cal_m: number | null
+        depth_uncertainty_m?: number | null
         seabed: string | null // translation key seabed.<code>
         bottom_visibility: string | null // translation key bottom.<code>
         turbidity_fnu: number | null

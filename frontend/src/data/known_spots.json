@@ -1,0 +1,276 @@
+[
+  {
+    "id": "cala-varques-main-ledge",
+    "name": "Cala Varques - Main Jump Ledge (North Wall)",
+    "lat": 39.49483,
+    "lon": 3.2952,
+    "evidence": "dws+jump",
+    "category": "jump",
+    "point_type": "jump ledge",
+    "confidence": "high",
+    "lidar_tile": "525-4373",
+    "tile_status": "original project tiles",
+    "dist_to_coastline_m": 6,
+    "in_test_area_lidar": true,
+    "pipeline_spots_within_150m": 8,
+    "pipeline_nearest_m": 2,
+    "matched_pipeline_spot": {
+      "spot_id": 13,
+      "distance_m": 1.7,
+      "within_30_50m": true,
+      "safety": "caution",
+      "safety_txt": "Atenție - verifică",
+      "height_m": 9.2,
+      "depth_est_m": 5,
+      "depth_cal_m": 8.8,
+      "min_depth_req_m": 5.0,
+      "issue_codes": [
+        {
+          "code": "rocky_seabed",
+          "severity": "warning",
+          "values": {
+            "rock_pct": 100
+          }
+        },
+        {
+          "code": "exit_swim",
+          "severity": "info",
+          "values": {
+            "distance_m": 81
+          }
+        }
+      ]
+    },
+    "note": "Primary cliff-jumping ledge (~9-10 m / 30 ft) on the northern wall of Cala Varques; pipeline measures 9.2 m height and 8.8 m calibrated depth (5 m conservative est.).",
+    "sources": [
+      "https://thetopo.com/crags/cala-barques/description",
+      "https://seemallorca.com/events/news/cliff-jumping-warning-at-cala-varques",
+      "https://www.barcelo.com/guia-turismo/es/espana/mallorca/que-ver/cala-varques/",
+      "https://manacor.org/es/node/7886"
+    ],
+    "estimated_height_m": "9-10",
+    "access_and_hazards": "Approximately 81 m swim back to the sandy beach; rocky seabed near the cliff base. Land trails from Ma-4014 cross private fenced land (Finca Son Josep de Baix); coastal trail or sea access avoids trespassing.",
+    "legal_status": "Municipal cliff-jumping prohibition enforced by Ajuntament de Manacor (fines apply); remote sea-cliff rescue only.",
+    "photo_page_url": "https://commons.wikimedia.org/wiki/Category:Cala_Varques",
+    "direct_photo_url": "https://cdm0lfbn.cloudimg.io/v7/_images_base_/image_uploader/mallorca/photos_8d/original/cala_varques_climbers.jpg"
+  },
+  {
+    "id": "calo-blanc-cova-des-coloms",
+    "name": "Caló Blanc / Cova des Coloms (DWS & Jump Sector)",
+    "lat": 39.4972,
+    "lon": 3.29918,
+    "evidence": "dws+jump",
+    "category": "jump",
+    "point_type": "sector marker",
+    "confidence": "high",
+    "lidar_tile": "525-4373",
+    "tile_status": "original project tiles",
+    "dist_to_coastline_m": 8,
+    "in_test_area_lidar": true,
+    "pipeline_spots_within_150m": 11,
+    "pipeline_nearest_m": 1,
+    "matched_pipeline_spot": {
+      "spot_id": 40,
+      "distance_m": 1.4,
+      "within_30_50m": true,
+      "safety": "promising",
+      "safety_txt": "Promițător",
+      "height_m": 6.0,
+      "depth_est_m": 12,
+      "depth_cal_m": 16.9,
+      "min_depth_req_m": 4.0,
+      "issue_codes": []
+    },
+    "note": "Established psicobloc (DWS) and cliff-jumping sector (4-8 m ledges) immediately north of Cala Varques; deep clear water (>10 m) matches 'Promițător' pipeline spots (#40, #43, #57).",
+    "sources": [
+      "https://thetopo.com/crags/cala-barques/description",
+      "https://rockfax.digital/guide/mallorca-dws-1105",
+      "https://caib.es/sites/xarxanatura/f/419563"
+    ],
+    "estimated_height_m": "4-8",
+    "access_and_hazards": "Rocky cove north of Cala Varques; deep water right off the ledges, but exiting requires scrambling up sharp limestone or swimming to the cove.",
+    "legal_status": "Located within ANEI Cales Verges de Manacor (Natura 2000). Municipal cliff-jumping ban in Manacor; Posidonia oceanica anchoring restrictions apply.",
+    "photo_page_url": "https://commons.wikimedia.org/wiki/Category:Cala_Varques",
+    "direct_photo_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/Psicobloc_Cal%C3%B3_Blanc_02.jpg/250px-Psicobloc_Cal%C3%B3_Blanc_02.jpg?utm_source=ru.wikipedia.org&utm_campaign=index&utm_content=thumbnail"
+  },
+  {
+    "id": "es-pont-natural-cala-varques",
+    "name": "Es Pont Natural (Cala Varques Sea Arch)",
+    "lat": 39.50045,
+    "lon": 3.30097,
+    "evidence": "dws+jump",
+    "category": "jump",
+    "point_type": "arch marker",
+    "confidence": "high",
+    "lidar_tile": "525-4373",
+    "tile_status": "original project tiles",
+    "dist_to_coastline_m": 5,
+    "in_test_area_lidar": true,
+    "pipeline_spots_within_150m": 10,
+    "pipeline_nearest_m": 1,
+    "matched_pipeline_spot": {
+      "spot_id": 28,
+      "distance_m": 0.5,
+      "within_30_50m": true,
+      "safety": "caution",
+      "safety_txt": "Atenție - verifică",
+      "height_m": 16.3,
+      "depth_est_m": 7,
+      "depth_cal_m": 13.2,
+      "min_depth_req_m": 5.0,
+      "issue_codes": [
+        {
+          "code": "water_far",
+          "severity": "warning",
+          "values": {
+            "horizontal_m": 4.1
+          }
+        },
+        {
+          "code": "long_swim_to_exit",
+          "severity": "warning",
+          "values": {
+            "distance_m": 226
+          }
+        }
+      ]
+    },
+    "note": "Iconic natural limestone sea arch between Cala Varques and Cala Falcó (14-20 m); pipeline flags high exposure (16.3 m), horizontal clearance and long exit swim.",
+    "sources": [
+      "https://thetopo.com/crags/cala-barques/description",
+      "https://rockfax.digital/guide/mallorca-dws-1105"
+    ],
+    "estimated_height_m": "14-20",
+    "access_and_hazards": "High exposure sea arch; requires >4 m outward clearance and a 226-320 m swim to a safe beach exit. Severe impact risk in swell.",
+    "legal_status": "Municipal cliff-jumping prohibition at Cala Varques; evacuation only by sea (Salvamento Marítimo) or helicopter.",
+    "photo_page_url": "https://commons.wikimedia.org/wiki/Category:Cala_Varques",
+    "direct_photo_url": "https://s2.wklcdn.com/image_161/4846636/40462733/26264645.700x525.jpg"
+  },
+  {
+    "id": "cala-varques-south-entrance",
+    "name": "Cala Varques - South Cove Entrance",
+    "lat": 39.49423,
+    "lon": 3.29473,
+    "evidence": "jump",
+    "category": "jump",
+    "point_type": "ledge marker",
+    "confidence": "medium",
+    "lidar_tile": "525-4373",
+    "tile_status": "original project tiles",
+    "dist_to_coastline_m": 7,
+    "in_test_area_lidar": true,
+    "pipeline_spots_within_150m": 7,
+    "pipeline_nearest_m": 1,
+    "matched_pipeline_spot": {
+      "spot_id": 53,
+      "distance_m": 0.5,
+      "within_30_50m": true,
+      "safety": "promising",
+      "safety_txt": "Promițător",
+      "height_m": 4.4,
+      "depth_est_m": 5,
+      "depth_cal_m": 8.0,
+      "min_depth_req_m": 3.5,
+      "issue_codes": []
+    },
+    "note": "Low recreational jump ledge (3-5 m) at the outer southern mouth of Cala Varques; inner cove becomes dangerously shallow (<2 m) further toward the beach.",
+    "sources": [
+      "https://www.barcelo.com/guia-turismo/es/espana/mallorca/que-ver/cala-varques/",
+      "https://manacor.org/es/node/7886"
+    ],
+    "estimated_height_m": "3-5",
+    "access_and_hazards": "Safe water depth only near the outer mouth of the cove; moving further inside toward the beach drops depth below 2 m (flagged 'Nesigur' at #14/#18).",
+    "legal_status": "Municipal cliff-jumping prohibition enforced by Ajuntament de Manacor; avoid fenced private land approaches.",
+    "photo_page_url": "https://commons.wikimedia.org/wiki/Category:Cala_Varques",
+    "direct_photo_url": "https://mountainproject.com/assets/photos/climb/116182269_smallMed_1544755670_topo.jpg?cache=1547186682"
+  },
+  {
+    "id": "cala-varques-huerto-sector",
+    "name": "Cala Varques - Huerto sector",
+    "lat": 39.50056,
+    "lon": 3.301195,
+    "evidence": "dws",
+    "category": "dws",
+    "point_type": "sector marker",
+    "confidence": "high",
+    "lidar_tile": "525-4373",
+    "tile_status": "original project tiles",
+    "dist_to_coastline_m": 19,
+    "in_test_area_lidar": true,
+    "pipeline_spots_within_150m": 12,
+    "pipeline_nearest_m": 6,
+    "matched_pipeline_spot": {
+      "spot_id": 35,
+      "distance_m": 6.2,
+      "within_30_50m": true,
+      "safety": "unsafe",
+      "safety_txt": "Nesigur",
+      "height_m": 13.2,
+      "depth_est_m": 7,
+      "depth_cal_m": 12.9,
+      "min_depth_req_m": 5.0,
+      "issue_codes": [
+        {
+          "code": "no_run_up",
+          "severity": "danger",
+          "values": {
+            "run_up_m": 2
+          }
+        },
+        {
+          "code": "rocks_at_entry",
+          "severity": "danger",
+          "values": {
+            "area_m2": 11
+          }
+        },
+        {
+          "code": "water_far",
+          "severity": "warning",
+          "values": {
+            "horizontal_m": 4.0
+          }
+        },
+        {
+          "code": "rocky_seabed",
+          "severity": "warning",
+          "values": {
+            "rock_pct": 100
+          }
+        },
+        {
+          "code": "long_swim_to_exit",
+          "severity": "warning",
+          "values": {
+            "distance_m": 237
+          }
+        },
+        {
+          "code": "needs_run_up",
+          "severity": "info",
+          "values": {
+            "horizontal_m": 4,
+            "run_up_m": 2
+          }
+        },
+        {
+          "code": "exit_swim",
+          "severity": "info",
+          "values": {
+            "distance_m": 237
+          }
+        }
+      ]
+    },
+    "note": "Easy DWS sector (grades 4+ to 6b+); do not confuse the sector's DWS status with permission to cliff-jump.",
+    "sources": [
+      "https://27crags.com/crags/cala-barques/routelist/sector-6-37497",
+      "https://rockfax.digital/guide/mallorca-dws-1105"
+    ],
+    "estimated_height_m": "8-14",
+    "access_and_hazards": "Access via the Cala Varques coastal approach; inspect limestone holds, landing depth and sea conditions. Avoid unverified jumps.",
+    "legal_status": "No sector-specific seasonal restriction independently verified for Huerto; the municipal cliff-jumping prohibition at Cala Varques still applies.",
+    "photo_page_url": "https://27crags.com/crags/cala-barques/routelist/sector-6-37497",
+    "direct_photo_url": "https://storage.e5gc6.upcloudobjects.com/photos/000/251/251188/p1120q40-94524728637a4a14f282d8c0c3de7e91.jpg"
+  }
+]
