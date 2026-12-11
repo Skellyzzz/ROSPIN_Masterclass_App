@@ -94,6 +94,7 @@ def get_spot(db: Session, spot_id: int) -> SpotDetail | None:
     return SpotDetail(
         id=s.id,
         area=s.area,
+        source_id=s.source_id,
         safety=SAFETY_BY_LEVEL[s.safety],
         difficulty=s.difficulty,
         location=(row.lon, row.lat),

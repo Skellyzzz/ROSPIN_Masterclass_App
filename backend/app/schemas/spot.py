@@ -107,6 +107,8 @@ class MonthConditions(BaseModel):
 class SpotDetail(BaseModel):
     id: int
     area: str
+    # The pipeline's own number (cliff_spots.gpkg feature id). The 3D page links to a spot by it (#punct-<n>).
+    source_id: int | None
     safety: Safety
     difficulty: int
     location: LonLat  # where you jump from

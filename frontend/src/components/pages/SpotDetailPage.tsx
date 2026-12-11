@@ -23,12 +23,14 @@ function issueSource(code: string): string {
     return 'analysis'
 }
 
-function Prototype({ id }: { id: number }) {
+// The prototype numbers spots as the pipeline does (source_id), not by database id.
+function Prototype({ sourceId }: { sourceId: number | null }) {
     const { t } = useTranslation()
     const [loading, setLoading] = useState(true)
-    const src = `${PROTOTYPE_BASE_PATH}/index.html#punct-${id}`
+    const src = `${PROTOTYPE_BASE_PATH}/index.html${sourceId == null ? '' : `#punct-${sourceId}`}`
     return <div className="space-y-3">
         <p className="text-amber-200">{t('spotDetail.warning')}</p>
+        {sourceId == null && <p>{t('spotDetail.prototypeHint')}</p>}
         <p>{t('spotDetail.iframeFallback')} <a className="underline" href={src} target="_blank" rel="noreferrer">{t('spotDetail.openPrototype')}</a></p>
         {loading && <p role="status">{t('common.loading')}</p>}
         <iframe title={t('spotDetail.iframeTitle')} src={src} onLoad={() => setLoading(false)} className="h-[min(80dvh,900px)] min-h-80 w-full rounded-xl border border-white/20" />
@@ -83,7 +85,7 @@ export default function SpotDetailPage() {
             <SpotWaveForecast latitude={spot.location[1]} longitude={spot.location[0]} facingDeg={spot.exposure.facing_deg} openMask={spot.exposure.open_mask} />
             <div role="tablist" aria-label={t('spotDetail.title', { id: spot.id })} className="flex flex-wrap gap-2 border-b border-white/20">{tabs.map((item, index) => <button key={item} ref={(element) => { refs.current[index] = element }} id={`spot-tab-${item}`} role="tab" type="button" aria-selected={tab === item} aria-controls={`spot-panel-${item}`} tabIndex={tab === item ? 0 : -1} onClick={() => setTab(item)} onKeyDown={(event) => onTabKey(event, index)} className={`min-h-11 rounded-t-lg px-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-aqua ${tab === item ? 'bg-aqua/20 text-aqua' : 'hover:bg-white/10'}`}>{t(`spotDetail.${item}`)}</button>)}</div>
             <div role="tabpanel" id={`spot-panel-${tab}`} aria-labelledby={`spot-tab-${tab}`} tabIndex={0}>
-                {tab === 'view3d' ? <Prototype key={spot.id} id={spot.id} /> : <dl className="grid gap-3 sm:grid-cols-2">
+                {tab === 'view3d' ? <Prototype key={spot.id} sourceId={spot.source_id} /> : <dl className="grid gap-3 sm:grid-cols-2">
                     {tab === 'jump' && <>{row(t('spotDetail.difficulty'), code('difficulty', String(spot.difficulty)), 'analysis')}{row(t('spotDetail.clearance'), number(spot.jump.clearance_m, ' m'), 'lidar')}{row(t('spotDetail.runUp'), number(spot.jump.run_up_m, ' m'), 'lidar')}{row(t('spotDetail.faceAngle'), number(spot.jump.face_angle_deg, '°'), 'lidar')}{row(t('spotDetail.ledge'), number(spot.jump.ledge_h_m, ' m'), 'lidar')}{row(t('spotDetail.crevasse'), t(spot.jump.crevasse_behind ? 'spotDetail.yes' : 'spotDetail.no'), 'lidar')}</>}
                     {tab === 'water' && <>{row(t('spotDetail.seabed'), code('seabed', spot.water.seabed), 'habitat')}{row(t('spotDetail.visibility'), code('bottom', spot.water.bottom_visibility), 'depth')}{row(t('spotDetail.turbidity'), number(spot.water.turbidity_fnu, ' FNU'), 'satellite')}{row(t('spotDetail.chlorophyll'), number(spot.water.chl_mg_m3, ' mg/m³'), 'satellite')}</>}
                     {tab === 'exitSwim' && <>{row(t('spotDetail.exitType'), code('exit', spot.exit.type), 'lidar')}{row(t('spotDetail.distance'), number(spot.exit.distance_m, ' m'), 'lidar')}</>}

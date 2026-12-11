@@ -14,6 +14,7 @@ vi.mock('../src/api/spots', () => api)
 
 const spot: SpotDetail = {
   id: 42,
+  source_id: 7,
   safety: 'promising',
   difficulty: 2,
   location: [3.1, 39.1],
@@ -94,10 +95,23 @@ describe('spot detail', () => {
       expect(tab).toHaveAttribute('aria-selected', 'true')
       expect(jump).toHaveAttribute('aria-selected', 'false')
     }
-    expect(screen.getByTitle('3D spot prototype')).toHaveAttribute('src', '/gis-prototype/index.html#punct-42')
+    expect(screen.getByTitle('3D spot prototype')).toHaveAttribute('src', '/gis-prototype/index.html#punct-7')
     await user.click(jump)
     expect(jump).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('tab', { name: '3D view' })).toHaveAttribute('aria-selected', 'false')
+  })
+
+  it('links the 3D prototype by the pipeline number, not the database id', async () => {
+    renderSpot()
+    expect(await screen.findByTitle('3D spot prototype')).toHaveAttribute('src', '/gis-prototype/index.html#punct-7')
+    expect(screen.queryByText('Select the spot on the prototype map to open its 3D view.')).not.toBeInTheDocument()
+  })
+
+  it('opens the prototype without a link when the spot has no pipeline number', async () => {
+    api.getSpot.mockResolvedValue({ ...spot, source_id: null })
+    renderSpot()
+    expect(await screen.findByTitle('3D spot prototype')).toHaveAttribute('src', '/gis-prototype/index.html')
+    expect(screen.getByText('Select the spot on the prototype map to open its 3D view.')).toBeInTheDocument()
   })
 
   it('supports keyboard navigation between tabs', async () => {

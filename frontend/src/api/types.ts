@@ -48,6 +48,7 @@ export interface MonthConditions {
 
 export interface SpotDetail {
     id: number
+    source_id: number | null // the pipeline's number; the 3D prototype links to a spot by it
     safety: Safety
     difficulty: number
     location: LonLat // where you jump from

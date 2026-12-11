@@ -130,3 +130,14 @@ def test_dry_run_changes_nothing(db, capsys):
     run("east_coast", [feature(1, shifted(500))], "--dry-run")
     assert ids_by_source(session, "east_coast") == before
     assert "kept 0 spot(s) (same id), added 1, removed 1" in capsys.readouterr().out
+
+
+@needs_postgis
+def test_spot_sheet_gives_the_pipeline_number(db):
+    # The 3D prototype links to a spot by the pipeline's number (#punct-<source_id>), not by the database id.
+    from app.services.spots import get_spot
+    session, run = db
+    run("east_coast", [feature(1, shifted(0)), feature(2, shifted(100))])
+    run("east_coast", [feature(1, shifted(300)), feature(2, shifted(2))])  # numbers shift; ids stay
+    for source_id, spot_id in ids_by_source(session, "east_coast").items():
+        assert get_spot(session, spot_id).source_id == source_id
