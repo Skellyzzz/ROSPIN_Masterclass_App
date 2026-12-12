@@ -49,43 +49,14 @@ AREA = _load_area()
 OUTW = AREA.path("waves")
 os.makedirs(OUTW, exist_ok=True)
 LAT, LON = AREA.wave_point["lat"], AREA.wave_point["lon"]   # in larg (areas.json -> wave_point)
-HIST = f"{OUTW}/wave_history_2016_2025.csv"
-VARS = "wave_height,wave_direction,wave_period,swell_wave_height,swell_wave_direction"
-
-# ------------------------------------------------------------- 1. istoric valuri
-if not os.path.exists(HIST):
-    rows = []
-    for year in range(2016, 2026):
-        url = (f"https://marine-api.open-meteo.com/v1/marine?latitude={LAT}&longitude={LON}&hourly={VARS}"
-               f"&start_date={year}-01-01&end_date={year}-12-31&timezone=Europe%2FMadrid")
-        req = urllib.request.Request(url, headers={"User-Agent": "research-client"})
-        js = json.loads(urllib.request.urlopen(req, timeout=120).read())
-        hh = js["hourly"]
-        for i, t in enumerate(hh["time"]):
-            rows.append([t] + [hh[v][i] for v in VARS.split(",")])
-    with open(HIST, "w", newline="") as f:
-        w = csv.writer(f)
-        w.writerow(["time"] + VARS.split(","))
-        w.writerows(rows)
-    grid = {"lat": js["latitude"], "lon": js["longitude"]}
-    json.dump(grid, open(f"{OUTW}/grid_point.json", "w"))
-
-# temperatura apei la suprafata, climatologie lunara (pentru "lunile bune" din aplicatie)
-SST = f"{OUTW}/sst_monthly.json"
-if not os.path.exists(SST):
-    url = (f"https://marine-api.open-meteo.com/v1/marine?latitude={LAT}&longitude={LON}"
-           f"&hourly=sea_surface_temperature&start_date=2021-10-01&end_date=2026-10-31&timezone=Europe%2FMadrid")
-    js = json.loads(urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "research-client"}),
-                                           timeout=120).read())
-    tv = np.array([x if x is not None else np.nan for x in js["hourly"]["sea_surface_temperature"]], float)
-    tm = np.array([int(t[5:7]) for t in js["hourly"]["time"]])
-    out = {}
-    for m in range(1, 13):
-        s_ = np.isfinite(tv) & (tm == m)
-        if s_.any():
-            out[m] = {"sst_mean": round(float(tv[s_].mean()), 1), "sst_p10": round(float(np.percentile(tv[s_], 10)), 1),
-                      "sst_p90": round(float(np.percentile(tv[s_], 90)), 1)}
-    json.dump(out, open(SST, "w"), indent=1)
+# istoricul valurilor si temperatura apei: scripts/wave_history.py (descarca doar ce lipseste)
+import importlib as _il
+import sys as _sys
+if f"{AREA.root}/scripts" not in _sys.path:
+    _sys.path.insert(0, f"{AREA.root}/scripts")
+wave_history = _il.reload(_il.import_module("wave_history"))
+HIST = wave_history.download_history(LAT, LON, OUTW)
+SST = wave_history.download_sst(LAT, LON, OUTW)
 
 data = list(csv.DictReader(open(HIST)))
 T = np.array([r["time"] for r in data])

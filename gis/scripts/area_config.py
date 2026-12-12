@@ -25,6 +25,14 @@ PLANET_NODATA = ("land", "lidar")
 ID_STEP = 100000                                  # id_offset: multiplu de 100000 (cel mult 99999 puncte pe zona)
 REQUIRED = ("name", "output_dir", "bbox_ll", "lidar_tiles", "planet", "icesat2_polygon", "ortho_margin_m",
             "s2_grid_32631", "wave_point", "depth", "edges", "lidar_rasters", "lidar_blocks", "block_margin_m")
+# O zona mare (ex. toata insula) poate porni inainte sa existe datele ei: "outline" (fasia de coasta, GeoJSON),
+# "lidar_plan" in loc de lidar_tiles/lidar_blocks (blocurile din tools/plan_blocks.py) si "planet": "pending".
+# Pasii care au nevoie de datele lipsa se opresc cu un mesaj clar (PENDING_HINT).
+PENDING = "pending"
+PENDING_HINT = {
+    "lidar": "its LiDAR tiles are not planned yet: when they are downloaded, run tools/plan_blocks.py <area>",
+    "planet": "its Planet scenes are not listed yet: set planet.dates and planet.reference_date in areas.json",
+}
 
 
 class AreaConfigError(Exception):
@@ -50,6 +58,25 @@ class Area:
         self.root = root
         self.code = code
         self.cfg = cfg
+        self.pending = set()
+        self.outline_path = None
+        if cfg.get("outline") is not None:
+            o = str(cfg["outline"]).strip("/")
+            if os.path.isabs(o) or ".." in o.split("/") or not os.path.exists(f"{root}/{o}"):
+                _fail(f"area '{code}': outline must be a GeoJSON file inside gis/, got '{cfg['outline']}'")
+            self.outline_path = f"{root}/{o}"
+        if "lidar_plan" in cfg and not ("lidar_tiles" in cfg or "lidar_blocks" in cfg):
+            plan = f"{root}/{str(cfg['output_dir']).strip('/')}/{cfg['lidar_plan']}"
+            pj = json.load(open(plan, encoding="utf-8")) if os.path.exists(plan) else {}
+            if pj.get("final"):
+                cfg = dict(cfg, lidar_tiles=pj["tiles"], lidar_blocks=pj["blocks"])
+            else:                                   # lipsa sau doar estimat din contur
+                self.pending.add("lidar")
+                cfg = dict(cfg, lidar_tiles=["000-0000"], lidar_blocks=[["000-0000"]])
+        if cfg.get("planet") == PENDING:
+            self.pending.add("planet")
+            cfg = dict(cfg, planet={"folder": "-", "dates": {"20000101": ["20000101_000000_00_0000"]},
+                                    "reference_date": "20000101"})
         missing = [k for k in REQUIRED if k not in cfg]
         if missing:
             _fail(f"area '{code}' in areas.json is missing: {', '.join(missing)}")
@@ -68,7 +95,7 @@ class Area:
             _fail(f"area '{code}': bad LiDAR tile names {bad} (expected <E km>-<N km>, e.g. 525-4372)")
         if len(set(tiles)) != len(tiles):
             _fail(f"area '{code}': lidar_tiles has duplicates")
-        self.lidar_tiles = list(tiles)
+        self._lidar_tiles = list(tiles)
         self.lidar_rasters = cfg["lidar_rasters"]
         if self.lidar_rasters not in ("release", "pdal"):
             _fail(f"area '{code}': lidar_rasters must be \"release\" (rasters from the GitHub Release) or \"pdal\" "
@@ -77,12 +104,12 @@ class Area:
         if not (isinstance(blocks, list) and blocks and all(isinstance(b, list) and b for b in blocks)):
             _fail(f"area '{code}': lidar_blocks must be a list of tile lists, e.g. [[\"525-4372\", \"525-4373\"]]")
         flat = [t for b in blocks for t in b]
-        if sorted(flat) != sorted(self.lidar_tiles):
-            extra = sorted(set(flat) - set(self.lidar_tiles)); miss = sorted(set(self.lidar_tiles) - set(flat))
+        if sorted(flat) != sorted(tiles):
+            extra = sorted(set(flat) - set(tiles)); miss = sorted(set(tiles) - set(flat))
             dup = sorted({t for t in flat if flat.count(t) > 1})
             _fail(f"area '{code}': every LiDAR tile must be in exactly one block "
                   f"(not in lidar_tiles: {extra}, in no block: {miss}, in several blocks: {dup})")
-        self.lidar_blocks = [list(b) for b in blocks]
+        self._lidar_blocks = [list(b) for b in blocks]
         self.block_margin_m = float(cfg["block_margin_m"])
         if not (0 <= self.block_margin_m <= 1000) or self.block_margin_m % 10:
             # pdal_wrench rotunjeste limitele la 6 cifre semnificative (10 m pe axa N)
@@ -95,7 +122,7 @@ class Area:
         for k in ("folder", "dates", "reference_date"):
             if k not in pl:
                 _fail(f"area '{code}': planet.{k} is missing")
-        self.planet_dir = f"{root}/{pl['folder'].strip('/')}"
+        self._planet_dir = f"{root}/{pl['folder'].strip('/')}"
         dates = pl["dates"]
         if not (isinstance(dates, dict) and dates):
             _fail(f"area '{code}': planet.dates must map YYYYMMDD -> [scene ids]")
@@ -109,11 +136,10 @@ class Area:
                     _fail(f"area '{code}': '{sid}' is not a PlanetScope scene id (YYYYMMDD_HHMMSS_NN_xxxx)")
                 if sid[:8] != d:
                     _fail(f"area '{code}': scene {sid} is listed under date {d}")
-        self.dates = {d: list(dates[d]) for d in sorted(dates)}
-        self.date_list = list(self.dates)
-        if pl["reference_date"] not in self.dates:
-            _fail(f"area '{code}': planet.reference_date {pl['reference_date']} is not one of {self.date_list}")
-        self.reference_date = pl["reference_date"]
+        self._dates = {d: list(dates[d]) for d in sorted(dates)}
+        if pl["reference_date"] not in self._dates:
+            _fail(f"area '{code}': planet.reference_date {pl['reference_date']} is not one of {list(self._dates)}")
+        self._reference_date = pl["reference_date"]
 
         poly = cfg["icesat2_polygon"]
         if not (isinstance(poly, list) and len(poly) >= 3 and all(isinstance(p, list) and len(p) == 2 for p in poly)):
@@ -135,20 +161,24 @@ class Area:
             _fail(f"area '{code}': depth must be {{\"dates\": .., \"models\": .., \"combine\": ..}}")
         dd = dep.get("dates", "all")
         if dd == "all":
-            self.depth_dates = list(self.date_list)
-        elif isinstance(dd, list) and dd and all(d in self.dates for d in dd):
-            self.depth_dates = sorted(set(dd))
+            self._depth_dates = list(self._dates)
+        elif isinstance(dd, list) and dd and all(d in self._dates for d in dd):
+            self._depth_dates = sorted(set(dd))
+        elif "planet" in self.pending:
+            self._depth_dates = list(self._dates)   # verificat cand se completeaza planet
         else:
-            _fail(f"area '{code}': depth.dates must be \"all\" or a non-empty list of planet dates {self.date_list}")
+            _fail(f"area '{code}': depth.dates must be \"all\" or a non-empty list of planet dates {list(self._dates)}")
         mm = dep.get("models", "auto")
         if mm == "auto":
             mm = {}
-        if not isinstance(mm, dict) or set(mm) - set(self.depth_dates):
-            _fail(f"area '{code}': depth.models must be \"auto\" or {{date: model}} for dates in {self.depth_dates}")
+        if "planet" in self.pending:
+            mm = {}
+        if not isinstance(mm, dict) or set(mm) - set(self._depth_dates):
+            _fail(f"area '{code}': depth.models must be \"auto\" or {{date: model}} for dates in {self._depth_dates}")
         for d, m in mm.items():
             if m != "auto" and m not in MODELS:
                 _fail(f"area '{code}': depth.models['{d}'] = '{m}'; use auto or one of {', '.join(MODELS)}")
-        self.depth_models = {d: mm.get(d, "auto") for d in self.depth_dates}
+        self._depth_models = {d: mm.get(d, "auto") for d in self._depth_dates}
         self.depth_combine = dep.get("combine", "min")
         if self.depth_combine not in COMBINE:
             _fail(f"area '{code}': depth.combine must be one of {COMBINE}")
@@ -169,6 +199,43 @@ class Area:
         if tu is not None and not (isinstance(tu, str) and tu.endswith("/")):
             _fail(f"area '{code}': tiles_url must be a URL or path ending in '/', e.g. \"https://example.org/tiles/{code}/\"")
         self.tiles_url = tu or f"{self.web_tiles}/"
+
+    # ---------------------------------------------------------------- date care pot lipsi inca (pending)
+    def require(self, what):
+        """Opreste pasul daca zona nu are inca datele 'lidar' sau 'planet' (vezi PENDING_HINT)."""
+        if what in self.pending:
+            _fail(f"area '{self.code}': {PENDING_HINT[what]}")
+
+    lidar_tiles = property(lambda self: (self.require("lidar"), self._lidar_tiles)[1])
+    lidar_blocks = property(lambda self: (self.require("lidar"), self._lidar_blocks)[1])
+    planet_dir = property(lambda self: (self.require("planet"), self._planet_dir)[1])
+    dates = property(lambda self: (self.require("planet"), self._dates)[1])
+    date_list = property(lambda self: list(self.dates))
+    reference_date = property(lambda self: (self.require("planet"), self._reference_date)[1])
+    depth_dates = property(lambda self: (self.require("planet"), self._depth_dates)[1])
+    depth_models = property(lambda self: (self.require("planet"), self._depth_models)[1])
+
+    def outline(self, crs=25831):
+        """Conturul zonei (shapely, in crs), sau None daca zona nu are 'outline'."""
+        if not self.outline_path:
+            return None
+        import geopandas as gpd
+        return gpd.read_file(self.outline_path).to_crs(crs).union_all()
+
+    def coastline(self, crs=25831):
+        """Linia tarmului aproximata din contur: fasia are gauri pe uscat, la landward_m de tarm, deci tarmul e
+        marginea lor impinsa cu landward_m spre mare (MultiLineString, in crs)."""
+        if not self.outline_path:
+            return None
+        import geopandas as gpd
+        from shapely.geometry import Polygon
+        from shapely.ops import unary_union
+        g = gpd.read_file(self.outline_path)
+        landward = float(g.iloc[0].get("landward_m", 300)) if "landward_m" in g.columns else 300.0
+        u = g.to_crs(25831).union_all()
+        rings = [r for p in getattr(u, "geoms", [u]) for r in p.interiors]
+        land = unary_union([Polygon(r).buffer(landward) for r in rings])
+        return gpd.GeoSeries([land.boundary], crs=25831).to_crs(crs).iloc[0]
 
     # ---------------------------------------------------------------- cai
     def path(self, *parts):
@@ -318,7 +385,8 @@ class Area:
 
     def describe(self):
         b = "" if self.block is None or self.n_blocks == 1 else f", block {self.block}/{self.n_blocks}"
-        return f"[area] {self.code} ({self.name}{b}) -> {self.out}"
+        p = f"; pending: {', '.join(sorted(self.pending))}" if self.pending else ""
+        return f"[area] {self.code} ({self.name}{b}{p}) -> {self.out}"
 
 
 def read_config(root):
@@ -364,7 +432,10 @@ def load(root, code=None):
         offsets[off] = c
     area = Area(root, code, data["areas"][code])
     blk = os.environ.get(BLOCK_ENV, "").strip()
-    if area.n_blocks == 1:
+    if "lidar" in area.pending:
+        if blk:
+            area.require("lidar")
+    elif area.n_blocks == 1:
         area.block = 1
     elif blk:
         if not (blk.isdigit() and 1 <= int(blk) <= area.n_blocks):

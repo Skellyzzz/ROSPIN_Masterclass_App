@@ -10,6 +10,7 @@ Everything is built from free or research-licensed data, much of it from satelli
 
 Areas (Mallorca, Spain): `east_coast`, the ~2 km test strip south of Cala Varques, 132 jump spots; and
 `porto_cristo`, ~9 × 9 km of coast around Porto Cristo, 514 jump spots. See [Results per area](#results-per-area).
+`mallorca`, the whole island's coast, is being prepared: see [`MALLORCA_PLAN.md`](MALLORCA_PLAN.md).
 
 > Dive Spot Finder is a pre-selection tool, not a safety guarantee. Satellite-derived depth has an error of ~1–3 m and
 > boulders in deep or dark water are not visible. Always check the depth on site and never jump alone.
@@ -178,6 +179,21 @@ Options per area in `areas.json`:
 
 Import an area into the backend (from `backend/`, dry run first):
 `python -m scripts.import_spots --area porto_cristo ../gis/outputs/areas/porto_cristo/webapp/spots.geojson --dry-run`
+
+**Large areas with an outline** (`mallorca`). `outline` is a GeoJSON coast strip (`outlines/`). Such an area can
+start before its data exist: `"planet": "pending"` and `"lidar_plan": "block_plan.json"` (instead of
+`lidar_tiles`/`lidar_blocks`) mark Planet and LiDAR as pending, and every step that needs them stops with a message.
+`tools/plan_blocks.py <area>` groups the downloaded tiles into blocks along the coast (at most 3 × 2 km, ~4.3 GB
+peak); `--final` marks the plan ready. Steps that need only the outline:
+
+- `fetch_icesat2_atl24.py` (search polygon: the strip's outer edge, in `icesat2_polygon`);
+- `fetch_wave_history.py`: waves and sea temperature at every `wave_points` entry (`waves/points/<id>/`);
+- `fetch_osm_access.py`: paths and parking within 2 km of the coast, queried in ~20 km sections;
+- `fetch_ortho_cache.py`: the 25 cm orthophoto of the whole strip, once, in 500 m JPEG cells (`ortho_cache/`);
+  `fetch_pnoa_ortho.py` then builds each block's mosaic from it, with internal JPEG overviews.
+
+The IDEIB habitat map: an area's own `seabed/ideib_layer4.geojson` is used if present (mallorca has the full layer
+for the island, 286 polygons; the shared `outputs/seabed` copy has 115).
 
 **Adding an area.**
 
