@@ -10,11 +10,11 @@ any step that needs them stops with a message instead of running on missing data
 | Step | Result | Size | In git |
 | --- | --- | --- | --- |
 | `fetch_icesat2_atl24.py` | 267,773 ATL24 bottom photons; 208,664 inside the strip (158,695 with confidence ≥ 0.75, 793 tracks, 2018–2026) | 98 MB | no (rerun: 35 s) |
-| `fetch_wave_history.py` (new) | hourly waves (Oct 2021 – 2025) and sea temperature at 14 points, every ~25 km, 3 km beyond the strip; 14 different model cells, 2.4–6.7 km from the requested points | 36 MB | no |
+| `fetch_wave_history.py` (new) | hourly waves (Oct 2021 – 2025) and sea temperature at 14 points, every ~25 km, 3 km beyond the strip; 14 different model cells, 2.4–6.7 km from the requested points | 36 MB | the small files (`points.json`, per point `grid_point.json`, `sst_monthly.json`); not the hourly CSVs |
 | `fetch_osm_access.py` | 43,469 roads and paths and 144 parking nodes within 2 km of the coast, in 23 coast sections (section 8, around Palma, split twice after Overpass timeouts) | 31 MB (+31 MB of saved sections in `_parts/`) | no |
 | IDEIB bionomy (layer 4) | the full layer for Mallorca: 286 polygons, covering 48% of the strip's sea (the shared `outputs/seabed` copy has 115 and covers 29%) | 72 MB | no |
 | `fetch_ortho_cache.py` (new) | PNOA orthophoto 25 cm for the whole strip, once, in 3,196 cells of 500 m (799 km²), 43 min | 2.6 GB | no |
-| `tools/plan_blocks.py` (new) | block plan estimated from the outline: 606 tiles in 136 blocks | | the script; the plan file is not |
+| `tools/plan_blocks.py` (new) | block plan estimated from the outline: 606 tiles in 136 blocks | 15 KB | yes |
 
 Not run, because they need data that is still downloading:
 
@@ -47,8 +47,7 @@ are already done (their `spots/` exists), so the run can be split over several n
 
 ## Disk
 
-Free now: 264 GB (269 GB before these downloads). Nothing in `outputs/areas/` is in git: `.git/info/exclude`
-excludes the folder locally.
+Free now: 264 GB (269 GB before these downloads).
 
 | What | Size |
 | --- | --- |

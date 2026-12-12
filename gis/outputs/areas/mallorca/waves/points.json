@@ -1,0 +1,142 @@
+[
+ {
+  "id": "w01",
+  "lat": 39.498,
+  "lon": 2.352,
+  "grid_lat": 39.458336,
+  "grid_lon": 2.3750153,
+  "grid_dist_km": 4.83,
+  "hours_with_waves": 37268,
+  "first_day": "2021-10-01"
+ },
+ {
+  "id": "w02",
+  "lat": 39.646,
+  "lon": 2.346,
+  "grid_lat": 39.625,
+  "grid_lon": 2.3750153,
+  "grid_dist_km": 3.41,
+  "hours_with_waves": 37268,
+  "first_day": "2021-10-01"
+ },
+ {
+  "id": "w03",
+  "lat": 39.765,
+  "lon": 2.575,
+  "grid_lat": 39.791664,
+  "grid_lon": 2.5416718,
+  "grid_dist_km": 4.11,
+  "hours_with_waves": 37268,
+  "first_day": "2021-10-01"
+ },
+ {
+  "id": "w04",
+  "lat": 39.898,
+  "lon": 2.797,
+  "grid_lat": 39.958336,
+  "grid_lon": 2.7916718,
+  "grid_dist_km": 6.72,
+  "hours_with_waves": 37268,
+  "first_day": "2021-10-01"
+ },
+ {
+  "id": "w05",
+  "lat": 39.972,
+  "lon": 3.055,
+  "grid_lat": 39.958336,
+  "grid_lon": 3.0416718,
+  "grid_dist_km": 1.9,
+  "hours_with_waves": 37268,
+  "first_day": "2021-10-01"
+ },
+ {
+  "id": "w06",
+  "lat": 39.929,
+  "lon": 3.246,
+  "grid_lat": 39.958336,
+  "grid_lon": 3.2083435,
+  "grid_dist_km": 4.58,
+  "hours_with_waves": 37268,
+  "first_day": "2021-10-01"
+ },
+ {
+  "id": "w07",
+  "lat": 39.77,
+  "lon": 3.248,
+  "grid_lat": 39.875,
+  "grid_lon": 3.2916718,
+  "grid_dist_km": 12.26,
+  "hours_with_waves": 37268,
+  "first_day": "2021-10-01"
+ },
+ {
+  "id": "w08",
+  "lat": 39.777,
+  "lon": 3.489,
+  "grid_lat": 39.875,
+  "grid_lon": 3.4583435,
+  "grid_dist_km": 11.21,
+  "hours_with_waves": 37268,
+  "first_day": "2021-10-01"
+ },
+ {
+  "id": "w09",
+  "lat": 39.587,
+  "lon": 3.449,
+  "grid_lat": 39.625,
+  "grid_lon": 3.4583435,
+  "grid_dist_km": 4.3,
+  "hours_with_waves": 37268,
+  "first_day": "2021-10-01"
+ },
+ {
+  "id": "w10",
+  "lat": 39.403,
+  "lon": 3.318,
+  "grid_lat": 39.375,
+  "grid_lon": 3.2916718,
+  "grid_dist_km": 3.85,
+  "hours_with_waves": 37268,
+  "first_day": "2021-10-01"
+ },
+ {
+  "id": "w11",
+  "lat": 39.254,
+  "lon": 3.118,
+  "grid_lat": 39.291664,
+  "grid_lon": 3.1250153,
+  "grid_dist_km": 4.23,
+  "hours_with_waves": 37268,
+  "first_day": "2021-10-01"
+ },
+ {
+  "id": "w12",
+  "lat": 39.317,
+  "lon": 2.902,
+  "grid_lat": 39.291664,
+  "grid_lon": 2.8750153,
+  "grid_dist_km": 3.65,
+  "hours_with_waves": 37268,
+  "first_day": "2021-10-01"
+ },
+ {
+  "id": "w13",
+  "lat": 39.422,
+  "lon": 2.694,
+  "grid_lat": 39.458336,
+  "grid_lon": 2.7083435,
+  "grid_dist_km": 4.22,
+  "hours_with_waves": 37268,
+  "first_day": "2021-10-01"
+ },
+ {
+  "id": "w14",
+  "lat": 39.452,
+  "lon": 2.569,
+  "grid_lat": 39.458336,
+  "grid_lon": 2.5416718,
+  "grid_dist_km": 2.45,
+  "hours_with_waves": 37268,
+  "first_day": "2021-10-01"
+ }
+]

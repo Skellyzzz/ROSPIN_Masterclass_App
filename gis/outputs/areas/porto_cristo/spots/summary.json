@@ -1,0 +1,47 @@
+{
+  "rejected_not_cliff": 8,
+  "spots": 514,
+  "by_safety": {
+    "Promitator": 6,
+    "Atentie - verifica": 113,
+    "Nesigur": 395
+  },
+  "by_difficulty": {
+    "Incepator": 51,
+    "Intermediar": 185,
+    "Avansat": 138,
+    "Expert": 64,
+    "Extrem": 76
+  },
+  "height_range": [
+    3.0,
+    36.6
+  ],
+  "blocks": {
+    "1": {
+      "spots_in_core": 67,
+      "spots_found": 113,
+      "rejected_in_core": 1
+    },
+    "2": {
+      "spots_in_core": 143,
+      "spots_found": 196,
+      "rejected_in_core": 1
+    },
+    "3": {
+      "spots_in_core": 129,
+      "spots_found": 172,
+      "rejected_in_core": 3
+    },
+    "4": {
+      "spots_in_core": 153,
+      "spots_found": 186,
+      "rejected_in_core": 3
+    },
+    "5": {
+      "spots_in_core": 22,
+      "spots_found": 50,
+      "rejected_in_core": 0
+    }
+  }
+}

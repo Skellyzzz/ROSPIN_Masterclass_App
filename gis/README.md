@@ -225,11 +225,14 @@ After a block step, rerun `merge_blocks` and the area steps after it.
 | Path in `outputs/areas/<area>/` | What | In git |
 | --- | --- | --- |
 | `water/` | Planet products (depth, turbidity, seabed classes) | never (Planet license) |
-| `icesat2/` | ATL24 photons (`.gpkg`, `.csv`) and `calibration_report.json` | yes (`.parquet` ignored) |
+| `icesat2/` | ATL24 photons (`.gpkg`, `.csv`) and `calibration_report.json` | yes; `.parquet` ignored, and for `mallorca` the photons too (85 MB; `fetch_icesat2_atl24.py` rebuilds them in under a minute) |
 | `blocks/<n>/lidar/`, `ortho/`, `seabed/`, `spots/` | each block's rasters, orthophoto and spots | no |
-| `lidar/`, `ortho/`, `seabed/` | area mosaics from `merge_blocks.py` (`.vrt` over the blocks, sea mask `.tif`) | no |
+| `lidar/`, `ortho/`, `seabed/` | area mosaics from `merge_blocks.py` (`.vrt` over the blocks, sea mask `.tif`); `seabed/` also an area's own IDEIB download | no |
+| `ortho_cache/` | outline areas: the orthophoto of the whole strip in 500 m JPEG cells (`fetch_ortho_cache.py`) | no |
+| `block_plan.json` | outline areas: the LiDAR blocks from `tools/plan_blocks.py` | yes |
 | `spots/` | `cliff_spots.gpkg` (all blocks merged), `summary.json` | yes |
-| `waves/`, `osm/` | wave history and exposure, OpenStreetMap input and access | yes |
+| `waves/` | wave history and exposure; outline areas: `points.json` and per point `grid_point.json`, `sst_monthly.json` | yes; outline areas' per-point hourly CSVs ignored (`fetch_wave_history.py`) |
+| `osm/` | OpenStreetMap input (`access_raw.json`) and access (`osm_access.gpkg`) | yes; `_parts/` (download cache) ignored, and `mallorca`'s `access_raw.json` (31 MB) |
 | `s2/` | Sentinel-2 statistics (`.json` in git; rasters and `cache_v2/` ignored) | `.json` only |
 | `webapp/` | `spots.geojson` and `spots_meta.json` for the backend import | yes |
 
