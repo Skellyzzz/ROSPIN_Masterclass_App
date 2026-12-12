@@ -66,15 +66,12 @@ it('confirms the email from the link', async () => {
     expect(body(fetchMock.mock.calls[0][1])).toEqual({ token: 'xyz' })
 })
 
-it('asks unconfirmed users to confirm and can resend the link', async () => {
+it('shows no confirm-email banner, even to unconfirmed users', async () => {
     sessionStorage.setItem('access_token', 'token')
-    const fetchMock = serve('/profile', (path) => path === '/api/auth/resend-verification'
-        ? new Response(null, { status: 204 }) : Response.json({ ...user, email_verified: false }))
-    expect(await screen.findByText(/Please confirm your email/)).toBeInTheDocument()
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Send the link again' }))
-    expect(await screen.findByText(/We sent a new link/)).toBeInTheDocument()
-    const resend = fetchMock.mock.calls.find(([input]) => String(input).endsWith('/api/auth/resend-verification'))
-    expect(new Headers(resend?.[1]?.headers).get('Authorization')).toBe('Bearer token')
+    serve('/profile', () => Response.json({ ...user, email_verified: false }))
+    await screen.findByLabelText('First name')
+    expect(screen.queryByText(/Please confirm your email/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Send the link again' })).not.toBeInTheDocument()
 })
 
 it('shows no banner to confirmed users', async () => {

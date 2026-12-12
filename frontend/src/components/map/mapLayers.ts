@@ -62,6 +62,25 @@ export type LayerManifest = {
 export const PROTOTYPE_BASE_PATH = '/gis-prototype'
 export const LAYERS_MANIFEST_URL = `${PROTOTYPE_BASE_PATH}/layers/layers.json`
 export const OVERLAY_OPACITY = 0.75
+export const ACTIVE_MAP_LAYER_STORAGE_KEY = 'divespot.active-map-layer'
+
+export function getSavedMapLayerId(): string {
+    try {
+        return typeof window === 'undefined' ? '' : window.localStorage.getItem(ACTIVE_MAP_LAYER_STORAGE_KEY) ?? ''
+    } catch {
+        return ''
+    }
+}
+
+export function saveMapLayerId(layerId: string): void {
+    try {
+        if (typeof window === 'undefined') return
+        if (layerId) window.localStorage.setItem(ACTIVE_MAP_LAYER_STORAGE_KEY, layerId)
+        else window.localStorage.removeItem(ACTIVE_MAP_LAYER_STORAGE_KEY)
+    } catch {
+        // The map and spot sheet still work when browser storage is unavailable.
+    }
+}
 
 export const SEABED_CODE_KEYS: Record<number, string> = {
     1: 'seabed.sand',

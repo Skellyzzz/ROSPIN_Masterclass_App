@@ -7,11 +7,13 @@ import type { SpotDetail } from '@/api/types'
 import { PAGES } from '@/pages'
 import SpotWaveForecast from '@/components/pages/SpotWaveForecast'
 import FavoriteButton from '@/components/spots/FavoriteButton'
-import { calibrationSummary } from '@/data/calibration'
+import { calibrationFor } from '@/data/calibration'
 import { findKnownSpot } from '@/data/knownSpots'
+import AISatelliteExplainer from '@/components/spots/AISatelliteExplainer'
+import { useCurrentUser } from '@/auth/AuthContext'
+import { config } from '@/config'
 
 const PROTOTYPE_BASE_PATH = '/gis-prototype'
-const DEFAULT_DEPTH_UNCERTAINTY_M = calibrationSummary.depthUncertaintyM
 const tabs = ['view3d', 'jump', 'water', 'exitSwim', 'conditions'] as const
 type Tab = typeof tabs[number]
 type Result = { key: string; spot?: SpotDetail; error?: unknown }
@@ -33,7 +35,6 @@ function Prototype({ sourceId }: { sourceId: number | null }) {
     return <div className="space-y-3">
         <p className="text-amber-200">{t('spotDetail.warning')}</p>
         {sourceId == null && <p>{t('spotDetail.prototypeHint')}</p>}
-        <p>{t('spotDetail.iframeFallback')} <a className="underline" href={src} target="_blank" rel="noreferrer">{t('spotDetail.openPrototype')}</a></p>
         {loading && <p role="status">{t('common.loading')}</p>}
         <iframe title={t('spotDetail.iframeTitle')} src={src} onLoad={() => setLoading(false)} className="h-[min(80dvh,900px)] min-h-80 w-full rounded-xl border border-white/20" />
     </div>
@@ -78,7 +79,8 @@ export default function SpotDetailPage() {
     const row = (label: string, value: ReactNode, source: string) => <div className="rounded-lg bg-white/5 p-3"><dt className="text-sm text-white/75">{label}</dt><dd className="font-semibold">{value}</dd><p className="mt-1 text-xs text-white/60">{t('dataSources.label')}: {t(`dataSources.${source}`)}</p></div>
     const current = result?.key === key ? result : null
     const spot = current?.spot
-    const depthUncertaintyM = spot?.water.depth_uncertainty_m ?? DEFAULT_DEPTH_UNCERTAINTY_M
+    const user = useCurrentUser()
+    const depthUncertaintyM = spot?.water.depth_uncertainty_m ?? calibrationFor(spot?.area).depthUncertaintyM
     const matchedKnownSpot = spot ? findKnownSpot(spot.area, spot.source_id) : undefined
 
     return <div className="mx-auto max-w-6xl space-y-5">
@@ -126,12 +128,6 @@ export default function SpotDetailPage() {
                                 </strong>{' '}
                                 {matchedKnownSpot.access_and_hazards}
                             </p>
-                            <p className="rounded-lg border border-amber-400/25 bg-amber-950/60 p-3 text-amber-100">
-                                <strong className="text-amber-200">
-                                    {t('spotDetail.realLegal', { defaultValue: 'Legal status' })}:
-                                </strong>{' '}
-                                {matchedKnownSpot.legal_status}
-                            </p>
                             <div className="flex flex-wrap gap-4 pt-1 text-xs">
                                 {matchedKnownSpot.sources[0] && (
                                     <a
@@ -158,6 +154,7 @@ export default function SpotDetailPage() {
                     </section>
                 )}
                 <SpotWaveForecast latitude={spot.location[1]} longitude={spot.location[0]} facingDeg={spot.exposure.facing_deg} openMask={spot.exposure.open_mask} />
+                {config.aiChatEnabled && user && <AISatelliteExplainer key={spot.id} spot={spot} />}
                 <div role="tablist" aria-label={t('spotDetail.title', { id: spot.id })} className="flex flex-wrap gap-2 border-b border-white/20">{tabs.map((item, index) => <button key={item} ref={(element) => { refs.current[index] = element }} id={`spot-tab-${item}`} role="tab" type="button" aria-selected={tab === item} aria-controls={`spot-panel-${item}`} tabIndex={tab === item ? 0 : -1} onClick={() => setTab(item)} onKeyDown={(event) => onTabKey(event, index)} className={`min-h-11 rounded-t-lg px-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-aqua ${tab === item ? 'bg-aqua/20 text-aqua' : 'hover:bg-white/10'}`}>{t(`spotDetail.${item}`)}</button>)}</div>
                 <div role="tabpanel" id={`spot-panel-${tab}`} aria-labelledby={`spot-tab-${tab}`} tabIndex={0}>
                     {tab === 'view3d' ? <Prototype key={spot.id} sourceId={spot.source_id} /> : <dl className="grid gap-3 sm:grid-cols-2">

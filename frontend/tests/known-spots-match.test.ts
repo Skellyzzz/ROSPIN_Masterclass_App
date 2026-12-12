@@ -1,11 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import { findKnownSpot, knownSpotKey, knownSpots } from '../src/data/knownSpots'
+import { findKnownSpot, knownSpotKey, knownSpots, type KnownSpot } from '../src/data/knownSpots'
 
 describe('known spots match app spots by area + source_id', () => {
-  it('every matched known spot belongs to east_coast', () => {
+  it('every match names its area', () => {
     for (const spot of knownSpots) {
-      if (spot.matched_pipeline_spot) expect(knownSpotKey(spot)).toBe(`east_coast:${spot.matched_pipeline_spot.spot_id}`)
+      const match = spot.matched_pipeline_spot
+      if (match) expect(knownSpotKey(spot)).toBe(`${match.area}:${match.spot_id}`)
     }
+  })
+
+  it('finds a porto_cristo known spot only in porto_cristo', () => {
+    const base = knownSpots[0]
+    const porto: KnownSpot = { ...base, id: 'porto-test', matched_pipeline_spot: { ...base.matched_pipeline_spot!, area: 'porto_cristo', spot_id: 100215 } }
+    const list = [...knownSpots, porto]
+    expect(findKnownSpot('porto_cristo', 100215, list)?.id).toBe('porto-test')
+    expect(findKnownSpot('east_coast', 100215, list)).toBeUndefined()
+    expect(findKnownSpot('east_coast', 13, list)?.id).toBe('cala-varques-main-ledge')
   })
 
   it('finds Cala Varques only for east_coast spot 13', () => {

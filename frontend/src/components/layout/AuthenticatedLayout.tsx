@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next'
 import Logo from '@/components/ui/Logo'
 import LanguageSwitch from '@/components/ui/LanguageSwitch'
 import { useAuth } from '@/auth/AuthContext'
-import EmailBanner from '@/components/auth/EmailBanner'
 import { PAGES } from '@/pages'
 
 type NavigationItem = { label: 'nav.dashboard' | 'nav.map' | 'nav.favourites' | 'nav.preferences' | 'nav.howItWorks'; path: string; icon: LucideIcon; end?: boolean }
@@ -88,7 +87,7 @@ export default function AuthenticatedLayout() {
                     <button type="button" onClick={() => { logout(); navigate('/login', { replace: true }) }} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-left font-semibold text-white/85 hover:bg-white/10 hover:text-white"><LogOut size={20} aria-hidden="true" />{t('nav.logout')}</button>
                 </div>
             </aside>
-            <main id="main-content" tabIndex={-1} className={`hero-sea min-w-0 lg:ml-72 ${location.pathname === '/map' ? 'flex h-[calc(100dvh-4rem)] min-h-0 flex-col overflow-hidden p-3 lg:h-dvh' : 'min-h-[calc(100vh-4rem)] p-4 sm:p-8 lg:min-h-screen lg:p-10'}`}><div className="mb-4 hidden shrink-0 justify-end lg:flex"><LanguageSwitch /></div><EmailBanner /><Outlet /></main>
+            <main id="main-content" tabIndex={-1} className={`hero-sea min-w-0 lg:ml-72 ${location.pathname === '/map' ? 'flex h-[calc(100dvh-4rem)] min-h-0 flex-col overflow-hidden p-3 lg:h-dvh' : 'min-h-[calc(100vh-4rem)] p-4 sm:p-8 lg:min-h-screen lg:p-10'}`}><div className="mb-4 hidden shrink-0 justify-end lg:flex"><LanguageSwitch /></div><Outlet /></main>
         </div>
     )
 }

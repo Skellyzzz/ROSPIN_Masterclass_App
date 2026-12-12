@@ -88,6 +88,15 @@ beforeEach(async () => {
 })
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
+
+// The map's corner menus are custom dropdowns: open one by its button, then click the option with that value.
+async function pick(user: ReturnType<typeof userEvent.setup>, menu: string, value: string) {
+  await user.click(screen.getByRole('button', { name: new RegExp(`^${menu}:`) }))
+  const option = within(screen.getByRole('listbox', { name: menu })).getAllByRole('option').find((item) => item.getAttribute('data-value') === value)
+  if (!option) throw new Error(`no option ${value} in ${menu}`)
+  await user.click(option)
+}
+
 describe('map explorer', () => {
   it('renders a marker at each spot and links its popup to the spot', async () => {
     renderMap()
@@ -181,11 +190,11 @@ describe('map explorer', () => {
     renderMap()
     await screen.findAllByTestId('marker')
 
-    const layerSelect = await screen.findByLabelText('Map layers')
+    await screen.findByRole('button', { name: 'Map layers: No overlay' })
     expect(screen.queryByTestId('image-overlay')).not.toBeInTheDocument()
     expect(screen.queryByRole('complementary', { name: 'Overlay legend' })).not.toBeInTheDocument()
 
-    await user.selectOptions(layerSelect, 'estimated_depth')
+    await pick(user, 'Map layers', 'estimated_depth')
     const overlays = screen.getAllByTestId('image-overlay')
     expect(overlays).toHaveLength(1)
     expect(overlays[0]).toHaveAttribute('data-url', '/gis-prototype/layers/estimated_depth.png')
@@ -197,7 +206,7 @@ describe('map explorer', () => {
     expect(within(legend).getByText('0 m')).toBeVisible()
     expect(within(legend).getByText('20 m')).toBeVisible()
 
-    await user.selectOptions(layerSelect, 'seabed_type')
+    await pick(user, 'Map layers', 'seabed_type')
     const nextOverlays = screen.getAllByTestId('image-overlay')
     expect(nextOverlays).toHaveLength(1)
     expect(nextOverlays[0]).toHaveAttribute('data-url', '/gis-prototype/layers/seabed_type.png')
@@ -227,10 +236,12 @@ describe('map explorer', () => {
     renderMap()
     await screen.findAllByTestId('marker')
 
-    const layerSelect = await screen.findByLabelText('Map layers')
-    expect(within(layerSelect).getAllByRole('option').map((option) => option.getAttribute('value'))).toEqual(['', 'estimated_depth', 'turbidity'])
+    await user.click(await screen.findByRole('button', { name: /^Map layers:/ }))
+    expect(within(screen.getByRole('listbox', { name: 'Map layers' })).getAllByRole('option').map((option) => option.getAttribute('data-value'))).toEqual(['', 'estimated_depth', 'turbidity'])
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
 
-    await user.selectOptions(layerSelect, 'estimated_depth')
+    await pick(user, 'Map layers', 'estimated_depth')
     const overlays = screen.getAllByTestId('image-overlay')
     expect(overlays.map((overlay) => overlay.getAttribute('data-url'))).toEqual([
       '/gis-prototype/layers/estimated_depth.png',
@@ -240,7 +251,7 @@ describe('map explorer', () => {
     expect(overlays.every((overlay) => overlay.getAttribute('data-opacity') === '0.75')).toBe(true)
     expect(screen.getAllByRole('complementary', { name: 'Overlay legend' })).toHaveLength(1)
 
-    await user.selectOptions(layerSelect, 'turbidity')
+    await pick(user, 'Map layers', 'turbidity')
     const next = screen.getAllByTestId('image-overlay')
     expect(next).toHaveLength(1)
     expect(next[0]).toHaveAttribute('data-url', 'https://tiles.example.org/turbidity.png')
@@ -250,12 +261,28 @@ describe('map explorer', () => {
     const user = userEvent.setup()
     renderMap()
     await screen.findAllByTestId('marker')
-    expect(screen.getByLabelText('Basemap')).toHaveValue('satellite')
+    expect(screen.getByRole('button', { name: 'Basemap: Satellite' })).toBeInTheDocument()
     expect(screen.getByTestId('tiles')).toHaveAttribute('data-url', expect.stringContaining('World_Imagery'))
     expect(screen.getByTestId('tiles')).toHaveAttribute('data-attribution', expect.stringContaining('Esri'))
-    await user.selectOptions(screen.getByLabelText('Basemap'), 'osm')
+    await pick(user, 'Basemap', 'osm')
+    expect(screen.getByRole('button', { name: /^Basemap: OpenStreetMap/ })).toBeInTheDocument()
     expect(screen.getByTestId('tiles')).toHaveAttribute('data-url', expect.stringContaining('openstreetmap.org'))
     expect(screen.getByTestId('tiles')).toHaveAttribute('data-attribution', expect.stringContaining('OpenStreetMap'))
+  })
+
+  it('opens a map menu from the keyboard, moves with the arrows and picks with Enter', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => manifest }))
+    const user = userEvent.setup()
+    renderMap()
+    const button = await screen.findByRole('button', { name: 'Map layers: No overlay' })
+    button.focus()
+    await user.keyboard('{ArrowDown}')
+    const list = screen.getByRole('listbox', { name: 'Map layers' })
+    expect(within(list).getByRole('option', { selected: true })).toHaveFocus()
+    await user.keyboard('{ArrowDown}{Enter}')
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    expect(screen.getAllByTestId('image-overlay')[0]).toHaveAttribute('data-url', '/gis-prototype/layers/estimated_depth.png')
+    expect(button).toHaveFocus()
   })
 
   it('cancels the outstanding request when unmounted', async () => {

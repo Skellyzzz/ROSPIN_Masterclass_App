@@ -1,14 +1,16 @@
-import { useEffect, useMemo, useState } from 'react'
-import { latLngBounds } from 'leaflet'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Layers, Map as MapIcon } from 'lucide-react'
+import { DomEvent, latLngBounds } from 'leaflet'
 import { CircleMarker, ImageOverlay, MapContainer, Popup, TileLayer, useMap } from 'react-leaflet'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import 'leaflet/dist/leaflet.css'
 
 import type { SpotFeature } from '@/api/types'
-import { loadMapLayers, OVERLAY_OPACITY, safetyColors, SEABED_CODE_KEYS, type MapLayer } from '@/components/map/mapLayers'
+import { ACTIVE_MAP_LAYER_STORAGE_KEY, getSavedMapLayerId, loadMapLayers, OVERLAY_OPACITY, safetyColors, saveMapLayerId, SEABED_CODE_KEYS, type MapLayer } from '@/components/map/mapLayers'
 import { knownSpotKey, knownSpots, pipelineKey, type KnownSpot, type KnownSpotCategory } from '@/data/knownSpots'
 import { PAGES } from '@/pages'
+import MapMenu from '@/components/map/MapMenu'
 
 const knownCategoryColors: Record<KnownSpotCategory, string> = {
     jump: '#f59e0b',
@@ -31,6 +33,15 @@ function MapViewport({ spots }: { spots: SpotFeature[] }) {
         return () => observer.disconnect()
     }, [map])
     return null
+}
+
+// A small preview of a layer's colours for the layer menu: its gradient, or its first few categories side by side.
+function layerSwatch(layer: MapLayer): string {
+    const legend = layer.legend
+    if (legend.type === 'gradient') return `linear-gradient(to right, ${legend.stops.map((stop) => stop.color).join(', ')})`
+    const colors = legend.items.slice(0, 4).map((item) => item.color)
+    const step = 100 / colors.length
+    return `linear-gradient(to right, ${colors.map((color, i) => `${color} ${i * step}% ${(i + 1) * step}%`).join(', ')})`
 }
 
 function LayerLegendCard({ layer, onClose }: { layer: MapLayer; onClose: () => void }) {
@@ -146,9 +157,6 @@ function KnownSpotDetails({ spot, pipelineSpot }: { spot: KnownSpot; pipelineSpo
             <div>
                 <strong>{t('map.knownAccess')}:</strong> {spot.access_and_hazards}
             </div>
-            <div className="rounded bg-amber-50 p-1.5 text-[11px] text-amber-950">
-                <strong>{t('map.knownLegal')}:</strong> {spot.legal_status}
-            </div>
             <div className="flex flex-wrap gap-2.5 pt-0.5">
                 {spot.sources.map((src, i) => (
                     <a key={src} href={src} target="_blank" rel="noreferrer" className="font-semibold text-sky-700 underline">
@@ -173,8 +181,14 @@ function spotKey(spot: SpotFeature): string | null {
 export default function SpotMap({ spots, allSpots }: { spots: SpotFeature[]; allSpots: SpotFeature[] }) {
     const { t } = useTranslation()
     const [basemap, setBasemap] = useState<'satellite' | 'osm'>('satellite')
+    // Scrolling the open layer list must not zoom the map underneath. A callback ref, because the map mounts
+    // its children after this component's effects have run. (Only the wheel is blocked: Leaflet's click
+    // blocker would also hide the clicks from React.)
+    const controls = useCallback((element: HTMLDivElement | null) => {
+        if (element) DomEvent.disableScrollPropagation(element)
+    }, [])
     const [layers, setLayers] = useState<MapLayer[]>([])
-    const [activeLayerId, setActiveLayerId] = useState('')
+    const [activeLayerId, setActiveLayerId] = useState(getSavedMapLayerId)
     const [showKnownSpots, setShowKnownSpots] = useState(true)
 
     useEffect(() => {
@@ -205,55 +219,66 @@ export default function SpotMap({ spots, allSpots }: { spots: SpotFeature[]; all
         })
     }, [allSpots])
 
+    useEffect(() => {
+        function syncLayer(event: StorageEvent) {
+            if (event.key === ACTIVE_MAP_LAYER_STORAGE_KEY) setActiveLayerId(event.newValue ?? '')
+        }
+        window.addEventListener('storage', syncLayer)
+        return () => window.removeEventListener('storage', syncLayer)
+    }, [])
+
+    function selectLayer(layerId: string) {
+        setActiveLayerId(layerId)
+        saveMapLayerId(layerId)
+    }
+
     const activeLayer = layers.find((layer) => layer.id === activeLayerId) ?? null
 
     return (
         <MapContainer center={[39.7, 2.9]} zoom={9} className="h-full w-full" scrollWheelZoom>
             <div
+                ref={controls}
                 className="pointer-events-auto absolute right-2 top-2 z-[500] flex max-w-[calc(100%-3.5rem)] flex-wrap items-center justify-end gap-2"
                 onClick={(event) => event.stopPropagation()}
                 onMouseDown={(event) => event.stopPropagation()}
             >
-                <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded bg-white px-3 py-2 text-sm font-medium text-slate-900 shadow">
+                <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-white/15 bg-slate-900/90 px-3 text-sm font-semibold text-white shadow-lg shadow-black/40 backdrop-blur-sm transition-colors hover:bg-slate-800/95 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-aqua">
                     <input
                         type="checkbox"
                         checked={showKnownSpots}
                         onChange={(event) => setShowKnownSpots(event.target.checked)}
-                        className="h-4 w-4 accent-amber-500"
+                        className="h-4 w-4 accent-amber-400"
                     />
-                    <span className="inline-block h-3 w-3 rounded-full border-2 border-slate-900 bg-amber-400" aria-hidden="true" />
+                    <span className="inline-block h-3 w-3 rounded-full border-2 border-white/80 bg-amber-400" aria-hidden="true" />
                     <span>{t('map.showKnownSpots')}</span>
                 </label>
                 {layers.length > 0 && (
-                    <label data-testid="layers" className="rounded bg-white p-2 text-sm text-slate-900 shadow">
-                        <span className="sr-only">{t('map.layers')}</span>
-                        <select
-                            aria-label={t('map.layers')}
-                            className="min-h-11 max-w-full"
-                            value={activeLayerId}
-                            onChange={(event) => setActiveLayerId(event.target.value)}
-                        >
-                            <option value="">{t('map.layerNone')}</option>
-                            {layers.map((layer) => (
-                                <option key={layer.id} value={layer.id}>
-                                    {t(`map.layerNames.${layer.id}`, { defaultValue: layer.name })}
-                                </option>
-                            ))}
-                        </select>
-                    </label>
+                    <MapMenu
+                        testId="layers"
+                        label={t('map.layers')}
+                        icon={<Layers size={16} />}
+                        value={activeLayerId}
+                        onChange={selectLayer}
+                        options={[
+                            { value: '', label: t('map.layerNone') },
+                            ...layers.map((layer) => ({
+                                value: layer.id,
+                                label: t(`map.layerNames.${layer.id}`, { defaultValue: layer.name }),
+                                swatch: layerSwatch(layer),
+                            })),
+                        ]}
+                    />
                 )}
-                <label className="rounded bg-white p-2 text-sm text-slate-900 shadow">
-                    <span className="sr-only">{t('map.basemap')}</span>
-                    <select
-                        aria-label={t('map.basemap')}
-                        className="min-h-11 max-w-full"
-                        value={basemap}
-                        onChange={(event) => setBasemap(event.target.value as 'satellite' | 'osm')}
-                    >
-                        <option value="satellite">{t('map.satellite')}</option>
-                        <option value="osm">{t('map.openStreetMap')}</option>
-                    </select>
-                </label>
+                <MapMenu
+                    label={t('map.basemap')}
+                    icon={<MapIcon size={16} />}
+                    value={basemap}
+                    onChange={(value) => setBasemap(value as 'satellite' | 'osm')}
+                    options={[
+                        { value: 'satellite', label: t('map.satellite') },
+                        { value: 'osm', label: t('map.openStreetMap') },
+                    ]}
+                />
             </div>
             {basemap === 'satellite'
                 ? <TileLayer key="satellite" url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}" attribution="Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community" />

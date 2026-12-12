@@ -12,24 +12,32 @@
     "tile_status": "original project tiles",
     "dist_to_coastline_m": 6,
     "in_test_area_lidar": true,
-    "pipeline_spots_within_150m": 8,
-    "pipeline_nearest_m": 2,
+    "pipeline_spots_within_150m": 18,
+    "pipeline_nearest_m": 2.6,
     "matched_pipeline_spot": {
       "spot_id": 13,
-      "distance_m": 1.7,
+      "area": "east_coast",
+      "distance_m": 2.6,
       "within_30_50m": true,
       "safety": "caution",
       "safety_txt": "Atenție - verifică",
       "height_m": 9.2,
-      "depth_est_m": 5,
-      "depth_cal_m": 8.8,
-      "min_depth_req_m": 5.0,
+      "depth_est_m": 5.1,
+      "depth_cal_m": 7.8,
+      "min_depth_req_m": 4.0,
       "issue_codes": [
         {
           "code": "rocky_seabed",
           "severity": "warning",
           "values": {
             "rock_pct": 100
+          }
+        },
+        {
+          "code": "possible_rocks_at_entry",
+          "severity": "warning",
+          "values": {
+            "area_m2": 1
           }
         },
         {
@@ -67,19 +75,35 @@
     "tile_status": "original project tiles",
     "dist_to_coastline_m": 8,
     "in_test_area_lidar": true,
-    "pipeline_spots_within_150m": 11,
-    "pipeline_nearest_m": 1,
+    "pipeline_spots_within_150m": 10,
+    "pipeline_nearest_m": 2.7,
     "matched_pipeline_spot": {
       "spot_id": 40,
-      "distance_m": 1.4,
+      "area": "east_coast",
+      "distance_m": 2.7,
       "within_30_50m": true,
-      "safety": "promising",
-      "safety_txt": "Promițător",
+      "safety": "caution",
+      "safety_txt": "Atenție - verifică",
       "height_m": 6.0,
-      "depth_est_m": 12,
-      "depth_cal_m": 16.9,
+      "depth_est_m": 5.2,
+      "depth_cal_m": 12.2,
       "min_depth_req_m": 4.0,
-      "issue_codes": []
+      "issue_codes": [
+        {
+          "code": "rocky_seabed",
+          "severity": "warning",
+          "values": {
+            "rock_pct": 100
+          }
+        },
+        {
+          "code": "exit_swim",
+          "severity": "info",
+          "values": {
+            "distance_m": 101
+          }
+        }
+      ]
     },
     "note": "Established psicobloc (DWS) and cliff-jumping sector (4-8 m ledges) immediately north of Cala Varques; deep clear water (>10 m) matches 'Promițător' pipeline spots (#40, #43, #57).",
     "sources": [
@@ -106,31 +130,76 @@
     "tile_status": "original project tiles",
     "dist_to_coastline_m": 5,
     "in_test_area_lidar": true,
-    "pipeline_spots_within_150m": 10,
-    "pipeline_nearest_m": 1,
+    "pipeline_spots_within_150m": 14,
+    "pipeline_nearest_m": 3.7,
     "matched_pipeline_spot": {
       "spot_id": 28,
-      "distance_m": 0.5,
+      "area": "east_coast",
+      "distance_m": 3.7,
       "within_30_50m": true,
       "safety": "caution",
       "safety_txt": "Atenție - verifică",
       "height_m": 16.3,
-      "depth_est_m": 7,
-      "depth_cal_m": 13.2,
+      "depth_est_m": 5.6,
+      "depth_cal_m": 8.8,
       "min_depth_req_m": 5.0,
       "issue_codes": [
         {
           "code": "water_far",
           "severity": "warning",
           "values": {
-            "horizontal_m": 4.1
+            "horizontal_m": 5.0
+          }
+        },
+        {
+          "code": "rocky_seabed",
+          "severity": "warning",
+          "values": {
+            "rock_pct": 64
+          }
+        },
+        {
+          "code": "possible_rocks_at_entry",
+          "severity": "warning",
+          "values": {
+            "area_m2": 1
+          }
+        },
+        {
+          "code": "depth_borderline",
+          "severity": "warning",
+          "values": {
+            "depth_m": 6,
+            "required_m": 5
+          }
+        },
+        {
+          "code": "rock_shelf_at_base",
+          "severity": "warning",
+          "values": {
+            "area_m2": 1
           }
         },
         {
           "code": "long_swim_to_exit",
           "severity": "warning",
           "values": {
-            "distance_m": 226
+            "distance_m": 343
+          }
+        },
+        {
+          "code": "needs_run_up",
+          "severity": "info",
+          "values": {
+            "horizontal_m": 5,
+            "run_up_m": 5
+          }
+        },
+        {
+          "code": "exit_swim",
+          "severity": "info",
+          "values": {
+            "distance_m": 343
           }
         }
       ]
@@ -159,19 +228,28 @@
     "tile_status": "original project tiles",
     "dist_to_coastline_m": 7,
     "in_test_area_lidar": true,
-    "pipeline_spots_within_150m": 7,
-    "pipeline_nearest_m": 1,
+    "pipeline_spots_within_150m": 26,
+    "pipeline_nearest_m": 2.2,
     "matched_pipeline_spot": {
       "spot_id": 53,
-      "distance_m": 0.5,
+      "area": "east_coast",
+      "distance_m": 2.2,
       "within_30_50m": true,
       "safety": "promising",
       "safety_txt": "Promițător",
       "height_m": 4.4,
-      "depth_est_m": 5,
-      "depth_cal_m": 8.0,
-      "min_depth_req_m": 3.5,
-      "issue_codes": []
+      "depth_est_m": 4.5,
+      "depth_cal_m": 7.1,
+      "min_depth_req_m": 3.0,
+      "issue_codes": [
+        {
+          "code": "exit_swim",
+          "severity": "info",
+          "values": {
+            "distance_m": 74
+          }
+        }
+      ]
     },
     "note": "Low recreational jump ledge (3-5 m) at the outer southern mouth of Cala Varques; inner cove becomes dangerously shallow (<2 m) further toward the beach.",
     "sources": [
@@ -198,16 +276,17 @@
     "dist_to_coastline_m": 19,
     "in_test_area_lidar": true,
     "pipeline_spots_within_150m": 12,
-    "pipeline_nearest_m": 6,
+    "pipeline_nearest_m": 6.2,
     "matched_pipeline_spot": {
       "spot_id": 35,
+      "area": "east_coast",
       "distance_m": 6.2,
       "within_30_50m": true,
       "safety": "unsafe",
       "safety_txt": "Nesigur",
       "height_m": 13.2,
-      "depth_est_m": 7,
-      "depth_cal_m": 12.9,
+      "depth_est_m": 3.9,
+      "depth_cal_m": 8.0,
       "min_depth_req_m": 5.0,
       "issue_codes": [
         {
@@ -222,6 +301,14 @@
           "severity": "danger",
           "values": {
             "area_m2": 11
+          }
+        },
+        {
+          "code": "too_shallow",
+          "severity": "danger",
+          "values": {
+            "depth_m": 4,
+            "required_m": 5
           }
         },
         {
@@ -242,7 +329,7 @@
           "code": "long_swim_to_exit",
           "severity": "warning",
           "values": {
-            "distance_m": 237
+            "distance_m": 354
           }
         },
         {
@@ -257,7 +344,7 @@
           "code": "exit_swim",
           "severity": "info",
           "values": {
-            "distance_m": 237
+            "distance_m": 354
           }
         }
       ]

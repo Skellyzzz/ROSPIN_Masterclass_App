@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { getSpots } from '@/api/spots'
-import { calibrationSummary } from '@/data/calibration'
+import { calibrationByArea, calibrationFor, calibrationSummary } from '@/data/calibration'
 import { KNOWN_SPOTS_DEFAULT_AREA, knownSpotKey, knownSpots, pipelineKey } from '@/data/knownSpots'
 import { PAGES } from '@/pages'
 
@@ -99,8 +99,13 @@ export default function HowItWorksPage() {
                     </div>
                 </div>
 
-                <div className="grid gap-4 md:grid-cols-3">
-                    {calibrationSummary.scenes.map((scene) => {
+                {Object.entries(calibrationByArea).map(([area, calibration]) => (
+                <div key={area} className="space-y-3">
+                    <h3 className="text-sm font-semibold text-white/85">
+                        {t(`howItWorks.areaNames.${area}`, { defaultValue: area })} · ±{calibration.depthUncertaintyM} m · n = {calibration.samples.toLocaleString()}
+                    </h3>
+                    <div className="grid gap-4 md:grid-cols-3">
+                    {calibration.scenes.map((scene) => {
                         const bestModel = scene[scene.best]
                         const formattedDate = `${scene.date.slice(0, 4)}-${scene.date.slice(4, 6)}-${scene.date.slice(6, 8)}`
                         const depthBins = Object.entries(bestModel.by_depth)
@@ -137,7 +142,9 @@ export default function HowItWorksPage() {
                             </div>
                         )
                     })}
+                    </div>
                 </div>
+                ))}
             </section>
 
             {/* 3. Ground-Truth Validation Table */}
@@ -214,7 +221,6 @@ export default function HowItWorksPage() {
                                 </th>
                                 <th className="p-3">{t('howItWorks.colRating')}</th>
                                 <th className="p-3">{t('howItWorks.colReasons')}</th>
-                                <th className="p-3">{t('howItWorks.colLegal')}</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-white/10">
@@ -280,9 +286,9 @@ export default function HowItWorksPage() {
                                                         <span className="text-white/60">D:</span>{' '}
                                                         <strong>
                                                             {match.depth_cal_m != null
-                                                                ? `${match.depth_cal_m.toFixed(1)} ± ${calibrationSummary.depthUncertaintyM} m`
+                                                                ? `${match.depth_cal_m.toFixed(1)} ± ${calibrationFor(match.area ?? KNOWN_SPOTS_DEFAULT_AREA).depthUncertaintyM} m`
                                                                 : match.depth_est_m != null
-                                                                    ? `${match.depth_est_m} ± ${calibrationSummary.depthUncertaintyM} m`
+                                                                    ? `${match.depth_est_m} ± ${calibrationFor(match.area ?? KNOWN_SPOTS_DEFAULT_AREA).depthUncertaintyM} m`
                                                                     : '—'}
                                                         </strong>
                                                         {match.min_depth_req_m != null && (
@@ -319,7 +325,6 @@ export default function HowItWorksPage() {
                                                 <span className="text-white/60">{spot.note}</span>
                                             )}
                                         </td>
-                                        <td className="p-3 text-xs text-amber-200/90">{spot.legal_status}</td>
                                     </tr>
                                 )
                             })}

@@ -45,6 +45,8 @@ Copy each `.env.example` only if its corresponding `.env` does not already exist
 | `backend/.env` | `DATABASE_URL`, `CORS_ORIGINS` and a private, stable `JWT_SECRET` of at least 32 characters. |
 | `frontend/.env` | Required `VITE_API_URL`; browser-visible, so never put secrets here. |
 
+The AI spot assistant uses local Ollama by default, so no hosted API key is required. Install Ollama, then run `ollama pull qwen3.5:4b`; the backend uses that local model for layer explanations and follow-up chat. To use the optional hosted provider instead, set `AI_PROVIDER=openai` and `OPENAI_API_KEY` in `backend/.env` (optionally `OPENAI_MODEL`, default `gpt-4o-mini`). Keep the key on the backend; OpenAI API usage may incur charges.
+
 Set `DATABASE_URL` to `postgresql+psycopg://<user>:<password>@localhost:<port>/<database>` using the actual database credentials and Compose host port. URL-encode special characters in credentials. Changing `POSTGRES_PASSWORD` in `.env` does not change the password of an already initialized database; update the database password separately if necessary. Do not delete the database volume to troubleshoot: that deletes data.
 
 ## Local setup
@@ -97,6 +99,7 @@ Open <http://localhost:5173>. The API documentation is at <http://localhost:8000
 |---|---|---|
 | `GET /api/health`, `GET /api/health/db` | Public | Health and PostGIS checks. |
 | `GET /api/spots`, `GET /api/spots/{spot_id}` | Public | GeoJSON spots and details. Each spot has an `area` (e.g. `east_coast`). The list supports `area`, `bbox`, `safety`, `difficulty_max`, `height_min` and `height_max`. |
+| `POST /api/spots/{spot_id}/explain` | Bearer token | Contextual chat about one of the six map layers, grounded in the selected spot’s stored data and conversation history. Missing values stay unavailable; the response cannot establish cliff-diving safety. |
 | `POST /api/auth/register`, `POST /api/auth/login` | Public | Register or log in and receive a bearer token. |
 | `POST /api/auth/google` | Public | Sign in or sign up with Google: takes the assertion from the Google verifier function (below) and returns a bearer token. An account with the same email is linked. |
 | `POST /api/auth/verify-email` | Public | Confirm the email with the token from the confirmation link (sent at sign-up). |

@@ -12,6 +12,21 @@ import i18n from '../src/i18n'
 const api = vi.hoisted(() => ({ getSpot: vi.fn() }))
 vi.mock('../src/api/spots', () => api)
 
+// AI assistant: behind VITE_AI_CHAT_ENABLED (off by default) and only for a signed-in user
+const ai = vi.hoisted(() => ({ enabled: false, user: null as null | { id: number } }))
+vi.mock('../src/config', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/config')>()
+  return { config: new Proxy(actual.config, { get: (target, key) => key === 'aiChatEnabled' ? ai.enabled : Reflect.get(target, key) }) }
+})
+vi.mock('../src/auth/AuthContext', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../src/auth/AuthContext')>(),
+  useCurrentUser: () => ai.user,
+}))
+vi.mock('../src/components/map/mapLayers', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../src/components/map/mapLayers')>(),
+  loadMapLayers: () => Promise.resolve([]),
+}))
+
 const spot: SpotDetail = {
   id: 42,
   area: 'east_coast',
@@ -37,6 +52,8 @@ function renderSpot(path = '/spot?id=42') {
 
 beforeEach(async () => {
   vi.resetAllMocks()
+  ai.enabled = false
+  ai.user = null
   await i18n.changeLanguage('en')
   api.getSpot.mockResolvedValue(spot)
 })
@@ -44,6 +61,20 @@ beforeEach(async () => {
 afterEach(cleanup)
 
 describe('spot detail', () => {
+  it.each([
+    ['hidden by default, even when signed in', false, { id: 1 }, false],
+    ['shown when enabled and signed in', true, { id: 1 }, true],
+    ['hidden for a signed-out visitor, even when enabled', true, null, false],
+  ])('AI assistant: %s', async (_name, enabled, user, shown) => {
+    ai.enabled = enabled
+    ai.user = user
+    renderSpot()
+    expect(await screen.findByRole('tab', { name: 'Jump' })).toBeVisible()
+    const chat = screen.queryByRole('heading', { name: 'AI spot assistant' })
+    if (shown) expect(chat).toBeInTheDocument()
+    else expect(chat).not.toBeInTheDocument()
+  })
+
   // Cala Varques' main ledge is matched to east_coast pipeline spot 13; database ids differ per database
   it.each([
     ['east_coast spot 13 under any database id', { id: 977, area: 'east_coast', source_id: 13 }, true],

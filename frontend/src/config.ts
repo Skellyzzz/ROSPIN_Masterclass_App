@@ -16,8 +16,12 @@ function optional(name: keyof ImportMetaEnv): string | undefined {
 const googleClientId = optional('VITE_GOOGLE_CLIENT_ID')
 const googleVerifyUrl = optional('VITE_GOOGLE_VERIFY_URL')
 
+// The AI spot assistant needs a model on the backend; it stays hidden unless this is exactly "true".
+const aiChatEnabled = optional('VITE_AI_CHAT_ENABLED') === 'true'
+
 export const config = {
     apiUrl: required('VITE_API_URL').replace(/\/+$/, ''),
     // Google sign-in shows only when both are set (see .env.example).
     google: googleClientId && googleVerifyUrl ? { clientId: googleClientId, verifyUrl: googleVerifyUrl } : null,
+    aiChatEnabled,
 }

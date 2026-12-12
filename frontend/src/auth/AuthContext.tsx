@@ -83,6 +83,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return <AuthContext.Provider value={{ user, loading, login, logout, updateUser }}>{children}</AuthContext.Provider>
 }
 
+// The signed-in user, or null when signed out or outside AuthProvider.
+export function useCurrentUser(): AuthUser | null {
+    return useContext(AuthContext)?.user ?? null
+}
+
 export function useAuth() {
     const auth = useContext(AuthContext)
     if (!auth) throw new Error('useAuth must be used within AuthProvider')

@@ -103,3 +103,7 @@ export interface SpotDetail {
     months: Record<string, MonthConditions> // "1" = January
     best_months: number[]
 }
+
+export type SpotLayerId = 'estimated_depth' | 'turbidity' | 'foam_frequency' | 'seabed_type' | 'wave_exposure' | 'sentinel2'
+export type SpotChatMessage = { role: 'user' | 'assistant'; content: string }
+export interface SpotLayerChatResponse { reply: string; layer_id: SpotLayerId }

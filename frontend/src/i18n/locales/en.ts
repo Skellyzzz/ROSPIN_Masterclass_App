@@ -136,6 +136,42 @@ const en = {
     spotDetail: {
         invalid: 'Spot ID is missing or invalid.', notFound: 'Spot not found.', error: 'Unable to load spot.', retry: 'Retry', back: 'Back to map', title: 'Spot {{id}}', verdict: 'Verdict', reasons: 'Main reasons', noReasons: 'No reasons reported.', height: 'Height', depth: 'Estimated water depth', required: 'Required depth', unavailable: 'Not available', jump: 'Jump', water: 'Water', exitSwim: 'Exit & swim', conditions: 'Conditions', view3d: '3D view', iframeTitle: '3D spot prototype', iframeFallback: 'If the prototype does not load, open it in a new tab.', openPrototype: 'Open prototype', prototypeHint: 'Select the spot on the prototype map to open its 3D view.', warning: 'For pre-selection only: estimated depth may be off by 1–3 m. Always verify on site.', difficulty: 'Difficulty', clearance: 'Clearance', runUp: 'Run-up', faceAngle: 'Face angle', ledge: 'Ledge height', crevasse: 'Crevasse behind', yes: 'Yes', no: 'No', seabed: 'Seabed', visibility: 'Bottom visibility', turbidity: 'Turbidity', chlorophyll: 'Chlorophyll', exitType: 'Exit type', distance: 'Swim distance', exposure: 'Exposure', calm: 'Summer calm days', facing: 'Facing', months: 'Best months', noMonths: 'Not available',
     },
+    aiExplainer: {
+        title: 'AI satellite explainer', subtitle: 'A plain-language interpretation of the available spot data.', button: 'Explain with AI', loading: 'Generating…', loadingMessage: 'Reading the available spot data and current marine forecast…', retry: 'Try again', error: 'The explanation could not be generated. Please try again.', failed: 'The AI service could not be reached. Check that Ollama is running and try again.', rateLimited: 'The hosted AI provider refused the request because its usage quota or request limit was reached.', notConfigured: 'Ollama is not running or its model is missing. Install/start Ollama, then run: ollama pull qwen3.5:4b',
+        dataTitle: 'Data used', depth: 'Conservative depth estimate', turbidity: 'Satellite turbidity', turbidityPlanetSource: 'PlanetScope estimate', monthlyTurbidity: 'Sentinel-2 monthly turbidity · {{month}}', turbiditySentinelSource: 'Monthly satellite observation', seabed: 'Mapped seabed', exposure: 'Historical wave exposure', historicalCalm: '{{value}}% calm summer days in the historical data', forecast: 'Today’s marine forecast', waveValue: 'Maximum wave at the spot, 09:00–19:00: {{value}} m', fetchedAt: 'Forecast fetched {{date}}', unavailable: 'Unavailable', interpretation: 'What it may mean', flags: 'Recorded spot observations', sourcesTitle: 'Data sources', limitationsTitle: 'Limits and uncertainty',
+        sources: {
+            depth: 'PlanetScope bathymetry calibrated with NASA ICESat-2 ATL24', turbidity_planet: 'PlanetScope 3 m satellite turbidity estimate', turbidity_sentinel2: 'Sentinel-2 monthly coastal turbidity observations (2018–2026), when available', seabed: 'Balearic IDEIB/GOIB marine habitat map', wave_history: 'Open-Meteo Marine wave history and local coastline orientation', live_forecast: 'Open-Meteo Marine forecast fetched when requested',
+        },
+        limitations: {
+            depth_uncertainty: 'Depth is a conservative satellite estimate. The displayed uncertainty is ±2 m; documented typical errors are about 1–3 m and validation is weaker in very shallow water.',
+            turbidity_estimate: 'Satellite turbidity is an estimate. Atmospheric correction can bias absolute values, so treat them cautiously.',
+            forecast_model: 'A wave forecast is model output, not a local measurement. Historical exposure does not describe today’s conditions.',
+            not_safety_clearance: 'These estimates cannot determine whether cliff diving is safe. Check depth, submerged hazards, currents, entry, exit, and conditions on site. This explanation is not a safety clearance.',
+        },
+    },
+    spotLayers: {
+        title: 'Spot Layers Explained', subtitle: 'Layer values and summaries for this spot. Seasonal spot records are shown separately from map raster pixel values.', selected: 'Selected on map', unavailable: 'Data unavailable for this spot', rasterValueUnavailable: 'Exact raster value unavailable for this spot.', availableSummary: 'Available spot summary: {{value}} (a different metric from the raster).', calmDays: '{{value}}% calm summer days', monthlyPointValues: 'Monthly spot records, May–October; not the raster pixel value.', mapShows: 'What the map shows', interpretation: 'How to read it', limitationsTitle: 'Data limitations',
+        limitations: 'The spot API does not sample the raster pixel beneath the marker. Depth, turbidity and seabed use the available spot record/category. Foam and Sentinel-2 show available monthly spot records for May–October, not the summer raster pixel value. The wave layer’s percentage of summer hours above 0.5 m is not exposed per spot; the displayed exposure category and calm-day percentage are different measures.',
+        sources: {
+            estimated_depth: 'PlanetScope satellite-derived bathymetry calibrated with NASA ICESat-2 ATL24', turbidity: 'PlanetScope 3 m water turbidity estimate (red-band Nechad method)', foam_frequency: 'Sentinel-2 L2A summer observations, 2018–2026', seabed_type: 'Balearic marine habitat map (IDEIB/GOIB)', wave_exposure: 'Open-Meteo Marine wave history adjusted for local coastline exposure', sentinel2: 'Sentinel-2 L2A summer turbidity, 90th percentile, 2018–2026',
+        },
+        layers: {
+            depth: { summary: 'A conservative estimate of water depth at the stored spot location.', visual: 'A continuous color gradient from shallow to deeper water; use the legend to compare colors with depth ranges.', interpretation: 'The stored estimate has about ±2 m displayed uncertainty; nearby raster colors show the spatial depth pattern.' },
+            turbidity: { summary: 'An estimate of how much suspended material scatters light in the water.', visual: 'A continuous color gradient; colors toward the high end of the legend represent higher estimated turbidity.', interpretation: 'Higher values mean cloudier-looking water in the satellite estimate. Treat absolute values cautiously.' },
+            foam: { summary: 'How often Sentinel-2 summer scenes detected the project’s foam signal in a pixel.', visual: 'A light-to-dark red gradient; darker red means foam was detected in a larger share of summer observations.', interpretation: 'It summarizes repeated satellite observations, not the water’s current appearance. The monthly spot records above are shown separately.' },
+            seabed: { summary: 'The mapped seabed habitat class, such as sand, Posidonia, or rock with algae.', visual: 'A categorical color map: each color corresponds to a habitat class in the legend.', interpretation: 'Read the legend category for the habitat type. Unmapped areas or missing spot categories have no value here.' },
+            waves: { summary: 'The modeled share of summer hours when waves at the coastal pixel exceeded 0.5 m.', visual: 'A continuous green-to-red gradient; warmer colors indicate a higher share of hours above the threshold.', interpretation: 'This is historical, modeled summer exposure. It is not a forecast or a measurement of current waves.' },
+            sentinel2: { summary: 'The 90th-percentile Sentinel-2 summer turbidity estimate for each map pixel.', visual: 'A continuous purple-to-yellow gradient; brighter colors correspond to higher turbidity values in the legend.', interpretation: 'The 90th percentile shows the upper end of observed summer turbidity, rather than a current reading. Monthly spot medians above are a different statistic.' },
+            generic: { summary: 'A thematic map layer for the selected spot area.', visual: 'Use the displayed legend to interpret the overlay colors.', interpretation: 'The layer shows a spatial estimate; consult the source and limitations before drawing conclusions.' },
+        },
+    },
+    aiChat: {
+        title: 'AI spot assistant', subtitle: 'Ask about the data layers available for this spot.',
+        greeting: 'Hi! What would you like to know about this spot? Choose one of the layers below and I’ll explain what the data shows.',
+        chooseLayer: 'Choose a layer', layersLoading: 'Loading the available map layers…', chooseLayerFirst: 'Choose one of the layers above, or enter its number (1–6), to start the conversation.',
+        currentLayer: 'Discussing: {{layer}}', changeLayer: 'Choose a different layer', inputLabel: 'Ask a follow-up question', inputPlaceholder: 'Enter a layer number (1–6) or choose a layer above…', followupPlaceholder: 'Ask a follow-up question about this layer…',
+        send: 'Send', sending: 'Sending…', thinking: 'Thinking…', retry: 'Try again', error: 'I couldn’t get an answer right now. Please try again.',
+    },
     forecast: {
         title: 'Conditions today', loading: 'Loading marine forecast…', calm: 'Good today · calm waves', moderate: 'Moderate waves today', rough: 'Rough today', unavailable: 'Forecast unavailable', noData: 'No wave forecast is available for this spot today.', retry: 'Try again', maxWave: 'Maximum estimated wave at the spot, 09:00–19:00: {{height}} m', method: 'Estimate adjusted for the spot’s coastline exposure. It is not a safety guarantee.', source: 'Forecast source:',
     },
@@ -215,6 +251,7 @@ const en = {
         exit_may_be_farther: 'The way out may be farther than shown: the search reached the edge of the analysed area',
     },
     howItWorks: {
+        areaNames: { east_coast: 'East coast (Cala Varques)', porto_cristo: 'Porto Cristo' },
         title: 'How It Works & Scientific Validation',
         subtitle: 'How Dive Spot Finder turns multi-sensor satellite and LiDAR observations into cautious cliff-jumping verdicts—and how we validate them against real sites.',
         pipelineTitle: 'From Satellite & LiDAR to Verdict',

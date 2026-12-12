@@ -173,7 +173,7 @@ export function VerifyEmailPage() {
         <Card title={t('accountEmail.verifyTitle')}>
             {state === 'working' && <Notice>{t('accountEmail.verifying')}</Notice>}
             {state === 'done' && <Notice>{t('accountEmail.verified')}</Notice>}
-            {state === 'failed' && <Notice error>{error === 'incomplete' ? t('accountEmail.verifyIncomplete') : error === 'failed' ? t('auth.failed') : error} {user && t('accountEmail.verifyFromBanner')}</Notice>}
+            {state === 'failed' && <Notice error>{error === 'incomplete' ? t('accountEmail.verifyIncomplete') : error === 'failed' ? t('auth.failed') : error}</Notice>}
             <p className="mt-6 text-center">
                 <Link to={user ? '/dashboard' : PAGES.login} className="font-semibold text-aqua underline underline-offset-4">{user ? t('accountEmail.goDashboard') : t('auth.signIn')}</Link>
             </p>

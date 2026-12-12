@@ -29,10 +29,14 @@ let mode = (() => { try { const m = localStorage.getItem("v3dmode"); return MODE
                     catch (e) { return "hybrid"; } })();
 
 // fiecare zona are dalele ei (fara zona: tiles/, ca la east_coast); adresa poate fi si un URL (alt server)
+// zona fara dale gazduite (inca): 404 sau, la gazdele care trimit orice cale necunoscuta spre index.html, o pagina HTML
+const getJson = url => fetch(url).then(r => r.ok ? r.text() : "").then(t => {
+  if (!t || t.trimStart().startsWith("<")) throw Object.assign(new Error(`no 3D tiles at ${url}`), { noTiles: true });
+  return JSON.parse(t);
+});
 async function loadIndex(area) {
   const base = tilesBase(window.META, area);
-  if (!tIndex.has(base)) tIndex.set(base, Promise.all([fetch(`${base}index.json`).then(r => r.json()),
-                                                       fetch(`${base}spots.json`).then(r => r.json())])
+  if (!tIndex.has(base)) tIndex.set(base, Promise.all([getJson(`${base}index.json`), getJson(`${base}spots.json`)])
     .then(([idx, spots]) => ({ idx, spots, base })));
   return tIndex.get(base);
 }
@@ -74,7 +78,7 @@ async function fetchBase(p) {
       pts && n0 ? getBuf(`${u}.p0`) : null, pts && n1 && near.has(k) ? getBuf(`${u}.p1`) : null]);
   }));
 }
-window.prefetch3D = p => { loadIndex(p.area); import("three").catch(() => {}); fetchBase(p).catch(() => null); return null; };
+window.prefetch3D = p => { loadIndex(p.area).catch(() => null); import("three").catch(() => {}); fetchBase(p).catch(() => null); return null; };
 
 // asamblarea machetei din dale: o singura grila de cote, o singura textura, un singur set de puncte
 async function assemble(meta, p) {
@@ -814,7 +818,7 @@ async function open3D(p, pre) {
     $("fadeMsg").textContent = "";
     dip(false);
   } catch (e) {
-    console.error(e);
+    (e && e.noTiles ? console.warn : console.error)(e);   // dale lipsa pentru zona: asteptat, nu o eroare
     clearTimeout(slow);
     $("fadeMsg").textContent = "";
     $("loading3d").textContent = "3D unavailable for this spot (no connection?).";

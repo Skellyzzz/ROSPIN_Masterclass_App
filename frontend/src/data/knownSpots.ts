@@ -45,7 +45,7 @@ export interface KnownSpot {
 // JSON imports type issue values as optional keys, which TypeScript won't compare to Record<string, number>
 export const knownSpots = rawKnownSpots as unknown as KnownSpot[]
 
-// The known spots were matched against the east_coast pipeline, so spot_id is an east_coast source_id.
+// Matches come from gis/scripts/match_known_spots.py (every area); older entries without an area are east_coast.
 // source_id is only unique within an area: always match on area + source_id, never on the database id.
 export const KNOWN_SPOTS_DEFAULT_AREA = 'east_coast'
 
@@ -59,8 +59,10 @@ export function knownSpotKey(spot: KnownSpot): string | null {
 }
 
 // The known spot matched to an app spot, if any.
-export function findKnownSpot(area: string | undefined, sourceId: number | null | undefined): KnownSpot | undefined {
+export function findKnownSpot(
+    area: string | undefined, sourceId: number | null | undefined, spots: KnownSpot[] = knownSpots,
+): KnownSpot | undefined {
     if (!area || sourceId == null) return undefined
     const key = pipelineKey(area, sourceId)
-    return knownSpots.find((spot) => knownSpotKey(spot) === key)
+    return spots.find((spot) => knownSpotKey(spot) === key)
 }
